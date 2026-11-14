@@ -6,7 +6,7 @@ may not reach manager pages in any way unless they are a manager, therefore ever
 has to be protected with this helpers or mixins (in the case of classes)
 
 
-Who counts as a manager is decided by `user.is_manager` (see core.models.User).
+Who counts as a manager is decided by `user.is_staff` (see core.models.Member).
 """
 
 from functools import wraps
@@ -17,7 +17,7 @@ from django.core.exceptions import PermissionDenied
 
 
 def user_is_manager(user) -> bool:
-    return user.is_authenticated and bool(getattr(user, "is_manager", False))
+    return user.is_authenticated and user.is_staff
 
 
 def manager_required(view_func):

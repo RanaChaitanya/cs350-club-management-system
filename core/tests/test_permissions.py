@@ -5,7 +5,7 @@ from django.http import HttpResponse
 from django.test import RequestFactory
 from django.views import View
 
-from core.models import User
+from core.models import Member, RoleType
 from core.permissions import ManagerRequiredMixin, manager_required
 
 
@@ -25,11 +25,8 @@ def make_request(user):
     return request
 
 
-def make_user(is_manager=None):
-    user = User(username="someone")
-    if is_manager is not None:
-        user.is_manager = is_manager
-    return user
+def make_member(role):
+    return Member(user_id="someone", name="Someone", role=role)
 
 
 VIEWS = [manager_view, ManagerView.as_view()]
@@ -46,17 +43,11 @@ def test_anonymous_user_is_redirected_to_login(view):
 @pytest.mark.parametrize("view", VIEWS)
 def test_member_is_forbidden(view):
     with pytest.raises(PermissionDenied):
-        view(make_request(make_user(is_manager=False)))
-
-
-@pytest.mark.parametrize("view", VIEWS)
-def test_user_without_is_manager_attribute_is_forbidden(view):
-    with pytest.raises(PermissionDenied):
-        view(make_request(make_user()))
+        view(make_request(make_member(RoleType.MEMBER)))
 
 
 @pytest.mark.parametrize("view", VIEWS)
 def test_manager_is_allowed(view):
-    response = view(make_request(make_user(is_manager=True)))
+    response = view(make_request(make_member(RoleType.MANAGER)))
 
     assert response.status_code == 200

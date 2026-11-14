@@ -9,3 +9,4 @@ extend-exclude = ["*/migrations/*", "documentation", "notes"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "DJ"]
+ignore = ["DJ001"]

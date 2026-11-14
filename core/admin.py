@@ -1,6 +1,11 @@
 from django.contrib import admin
-from django.contrib.auth.admin import UserAdmin
 
-from .models import User
+from .models import Member
 
-admin.site.register(User, UserAdmin)
+
+@admin.register(Member)
+class MemberAdmin(admin.ModelAdmin):
+    list_display = ["user_id", "name", "role", "is_active"]
+    list_filter = ["role", "is_active"]
+    search_fields = ["user_id", "name"]
+    exclude = ["password"]

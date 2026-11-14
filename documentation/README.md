@@ -1,5 +1,5 @@
 ### Tech Stack
-1.  Django==6.1.3
+1.  Django==5.2
 2.  python>=3.12
 3.  bootstrap 5 for ui
 4.  htmx for html templates
@@ -9,7 +9,7 @@
 ### What has to be done
 - After creating the database and schema:
     - updating the config/settings.py file with the database URL
-        This needs to change:
+        This needs to change(i didnt donwload postgres yet so will deal with it tmrw)
         ```python
         DATABASES = {
             'default': {
@@ -18,7 +18,6 @@
                 }
             }
         ```
-    - updating the models.py file with python data structures same as the ones in the database(there is a bit there already, the necessary data types from the requirements)
 
 ### Backend guide
 - User manager status checking helpers and mixins in core/permissions.py. Anonymous users are redirected to the login page, members get 403.
@@ -40,9 +39,10 @@
 | `rentals/` | Person C | requests, approval, handover, due dates |
 | `returns/` | Person D | return requests, check-in, overdue handling, history |
 | `templates/` | shared | `base.html` layout |
+
 - Each app has its own urls.py mounted under /<app>/, its own ui templates and tests/ directory
 - All data models live in core/models one module per entity. 
-- Added a base template with bootstrap imports, we can fill title and content fields.
+- Added a base template with bootstrap imports, we can fill title and content fields(templates/base.html)
 
 ### Notes for docker setup
 -   Install requirements.txt only. Use a Python 3.12+ image.
