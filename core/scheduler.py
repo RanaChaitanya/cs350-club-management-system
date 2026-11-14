@@ -1,7 +1,7 @@
 """
 Periodic jobs for time-based rules (pickup expiry, overdue detection, reminders).
 
-Registering a job: decorate a function in a `jobs.py` module of any installed
+Registering a job: decorate a function in a jobs.py module of any installed
 app. The module is imported automatically when the scheduler starts.
 
     from core.scheduler import periodic_job
