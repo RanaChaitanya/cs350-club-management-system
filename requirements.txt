@@ -1,27 +1,5 @@
-# -----------------------------------------------------------------------------
-# Runtime dependencies — everything the application needs to run in production.
-#
-# Versions are pinned exactly so that every teammate, the Docker image and the
-# production server run the very same code. To upgrade a package, change its
-# version here, reinstall, run the test suite, and commit this file.
-#
-# Development-only tools (tests, linters) live in requirements-dev.txt.
-# -----------------------------------------------------------------------------
-
-# The web framework itself.
 Django==6.1.3
-
-# Reads settings (SECRET_KEY, DEBUG, DATABASE_URL, ...) from environment
-# variables or a local .env file, so the same code runs locally and in Docker.
 django-environ==0.14.0
-
-# PostgreSQL driver. The [binary] extra ships a precompiled client library,
-# so no C compiler or system libpq is required.
 psycopg[binary]==3.3.9
-
-# HTMX integration: request.htmx, helpers for partial responses.
 django-htmx==1.29.0
-
-# Image processing, required by Django's ImageField and used to verify that
-# uploaded condition photos really are images.
 Pillow==13.0.0

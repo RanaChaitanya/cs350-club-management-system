@@ -5,7 +5,7 @@ notes/
 __pycache__/
 *.pyc
 
-# Tooling caches
+# Tooling
 .pytest_cache/
 .ruff_cache/
 .coverage
@@ -16,5 +16,5 @@ db.sqlite3
 media/
 staticfiles/
 
-# Secrets — local configuration is never committed; see .env.example instead
+# Secrets
 .env

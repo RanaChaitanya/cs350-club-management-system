@@ -1,16 +1,5 @@
-# -----------------------------------------------------------------------------
-# Development dependencies — tools needed to work on the code, not to run it.
-#
-# Install with:   pip install -r requirements-dev.txt
-# (this pulls in the runtime dependencies from requirements.txt as well)
-# -----------------------------------------------------------------------------
-
 -r requirements.txt
 
-# Test runner and its Django integration (database fixtures, test client, ...).
 pytest==9.2.0
 pytest-django==4.14.0
-
-# Linter and code formatter in one tool. Keeps the style identical across the
-# team, so diffs show changes in logic rather than in whitespace.
 ruff==0.17.5
