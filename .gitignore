@@ -1,0 +1,20 @@
+notes/
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# Secrets — local configuration is never committed; see .env.example instead
+.env
