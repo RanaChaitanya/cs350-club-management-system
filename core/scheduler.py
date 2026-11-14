@@ -11,7 +11,7 @@ app. The module is imported automatically when the scheduler starts.
         ...
 
 Scheduler checks every 60 seconds (argument --tick) which jobs are due.
-A job runs right after the scheduler starts, then again each time 
+A job runs right after the scheduler starts, then again each time
 its interval has passed since its previous run. `now` is the
 current time in utc(timezone aware)
 """
