@@ -1,0 +1,56 @@
+
+<header class="app-navbar sticky-top">
+    <div class="container app-header">
+        <a class="navbar-brand m-0 text-decoration-none" href="{% url 'core:home' %}"> Club Equipment </a>
+        {% if user.is_authenticated or request.resolver_match.view_name == "core:home" %}
+            <nav class="app-desktop-nav d-none d-md-flex" aria-label="Main navigation">
+                
+                {% if items_url %}
+                    <a href="{{ items_url }}"
+                    class="app-nav-link {% if request.resolver_match.app_name == 'core' or request.resolver_match.app_name == 'items' %}is-active{% endif %}"
+                    {% if request.resolver_match.app_name == 'core' or request.resolver_match.app_name == 'items' %}aria-current="page"{% endif %}> Items </a>
+                {% else %}
+                    <span class="app-nav-link is-disabled"> Items </span>
+                {% endif %}
+                
+                {% if rentals_url %}
+                    <a href="{{ rentals_url }}"
+                    class="app-nav-link {% if request.resolver_match.app_name == 'rentals' or request.resolver_match.app_name == 'returns' %}is-active{% endif %}"
+                    {% if request.resolver_match.app_name == 'rentals' or request.resolver_match.app_name == 'returns' %}aria-current="page"{% endif %}> My Rentals </a>
+                {% else %}
+                    <span class="app-nav-link is-disabled"> My Rentals </span>
+                {% endif %}
+                
+
+                
+                {% if profile_url %}
+                    <a href="{{ profile_url }}"
+                    class="app-nav-link {% if request.resolver_match.app_name == 'accounts' %}is-active{% endif %}"
+                    {% if request.resolver_match.app_name == 'accounts' %}aria-current="page"{% endif %}> My Page </a>
+                {% else %}
+                    <span class="app-nav-link is-disabled">My Page</span>
+                {% endif %}
+
+
+                {% if user.is_authenticated and user.is_staff and management_url %}
+                    <a href="{{ management_url }}"
+                    class="app-nav-link {% if request.resolver_match.view_name == 'rentals:manage_requests' %}is-active{% endif %}"> Manage
+                    </a>
+                {% endif %}
+            </nav>
+            <div class="app-header-actions">
+                {% if inbox_url %}
+                    <a href="{{ inbox_url }}" class="app-icon-button" aria-label="Notifications"> <i class="bi bi-bell" aria-hidden="true"></i>
+                        {% if unread_notification_count %}
+                            <span class="app-notification-count"> {{ unread_notification_count }} </span>
+                        {% endif %}
+                    </a>
+                {% else %}
+                    <span class="app-icon-button is-disabled" title="Notifications unavailable" aria-label="Notifications unavailable">
+                        <i class="bi bi-bell" aria-hidden="true"></i>
+                    </span>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</header>
