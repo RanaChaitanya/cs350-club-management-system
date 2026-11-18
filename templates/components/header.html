@@ -1,55 +1,40 @@
-
 <header class="app-navbar sticky-top">
     <div class="container app-header">
-        <a class="navbar-brand m-0 text-decoration-none" href="{% url 'core:home' %}"> Club Equipment </a>
-        {% if user.is_authenticated or request.resolver_match.view_name == "core:home" %}
+        <a class="navbar-brand m-0 text-decoration-none" href="{% url 'items:list' %}"> Club Equipment </a>
+        {% if user.is_authenticated %}
             <nav class="app-desktop-nav d-none d-md-flex" aria-label="Main navigation">
-                
-                {% if items_url %}
-                    <a href="{{ items_url }}"
-                    class="app-nav-link {% if request.resolver_match.app_name == 'core' or request.resolver_match.app_name == 'items' %}is-active{% endif %}"
-                    {% if request.resolver_match.app_name == 'core' or request.resolver_match.app_name == 'items' %}aria-current="page"{% endif %}> Items </a>
-                {% else %}
-                    <span class="app-nav-link is-disabled"> Items </span>
-                {% endif %}
-                
-                {% if rentals_url %}
-                    <a href="{{ rentals_url }}"
-                    class="app-nav-link {% if request.resolver_match.app_name == 'rentals' or request.resolver_match.app_name == 'returns' %}is-active{% endif %}"
-                    {% if request.resolver_match.app_name == 'rentals' or request.resolver_match.app_name == 'returns' %}aria-current="page"{% endif %}> My Rentals </a>
-                {% else %}
-                    <span class="app-nav-link is-disabled"> My Rentals </span>
-                {% endif %}
-                
+                <a href="{% url 'items:list' %}"
+                    class="app-nav-link {% if active_nav == 'items' %}is-active{% endif %}"
+                    {% if active_nav == 'items' %}aria-current="page"{% endif %}> Items </a>
 
-                
-                {% if profile_url %}
-                    <a href="{{ profile_url }}"
-                    class="app-nav-link {% if request.resolver_match.app_name == 'accounts' %}is-active{% endif %}"
-                    {% if request.resolver_match.app_name == 'accounts' %}aria-current="page"{% endif %}> My Page </a>
+                {% if user.is_staff %}
+                    <a href="{% url 'core:manage' %}"
+                    class="app-nav-link {% if active_nav == 'manage' %}is-active{% endif %}"
+                    {% if active_nav == 'manage' %}aria-current="page"{% endif %}> Manage </a>
                 {% else %}
-                    <span class="app-nav-link is-disabled">My Page</span>
+                    <a href="{% url 'rentals:my_rentals' %}"
+                    class="app-nav-link {% if active_nav == 'rentals' %}is-active{% endif %}"
+                    {% if active_nav == 'rentals' %}aria-current="page"{% endif %}> My Rentals </a>
                 {% endif %}
 
-
-                {% if user.is_authenticated and user.is_staff and management_url %}
-                    <a href="{{ management_url }}"
-                    class="app-nav-link {% if request.resolver_match.view_name == 'rentals:manage_requests' %}is-active{% endif %}"> Manage
-                    </a>
-                {% endif %}
+                <a href="{% url 'accounts:my_page' %}"
+                    class="app-nav-link {% if active_nav == 'profile' %}is-active{% endif %}"
+                    {% if active_nav == 'profile' %}aria-current="page"{% endif %}> My Page </a>
             </nav>
+
             <div class="app-header-actions">
-                {% if inbox_url %}
-                    <a href="{{ inbox_url }}" class="app-icon-button" aria-label="Notifications"> <i class="bi bi-bell" aria-hidden="true"></i>
-                        {% if unread_notification_count %}
-                            <span class="app-notification-count"> {{ unread_notification_count }} </span>
-                        {% endif %}
+                {% if user.is_staff %}
+                    <a href="{% url 'core:manage' %}" class="app-icon-button d-md-none" aria-label="Manage" title="Manage">
+                        <i class="bi bi-grid" aria-hidden="true"></i>
                     </a>
-                {% else %}
-                    <span class="app-icon-button is-disabled" title="Notifications unavailable" aria-label="Notifications unavailable">
-                        <i class="bi bi-bell" aria-hidden="true"></i>
-                    </span>
                 {% endif %}
+
+                <a href="{% url 'notifications:inbox' %}" class="app-icon-button" aria-label="Notifications" title="Notifications">
+                    <i class="bi bi-bell" aria-hidden="true"></i>
+                    {% if unread_notification_count %}
+                        <span class="app-notification-count"> {{ unread_notification_count }} </span>
+                    {% endif %}
+                </a>
             </div>
         {% endif %}
     </div>

@@ -15,17 +15,20 @@
             </span>
         {% endif %}
 
-        {% if rentals_url %}
-            <a href="{{ rentals_url }}"
-            class="app-mobile-link {% if request.resolver_match.app_name == 'rentals' or request.resolver_match.app_name == 'returns' %}is-active{% endif %}">
-                <i class="bi bi-clipboard-check" aria-hidden="true" aria-current="page"></i>
-                <span>My Rentals</span>
+        {% if user.is_staff %}
+            <a href="{% url 'core:manage' %}"
+            class="app-mobile-link {% if active_nav == 'manage' %}is-active{% endif %}" aria-label="Manage"
+            {% if active_nav == 'manage' %}aria-current="page"{% endif %}>
+                <i class="bi bi-grid" aria-hidden="true"></i>
+                <span>Manage</span>
             </a>
         {% else %}
-            <span class="app-mobile-link is-disabled">
-                <i class="bi bi-clipboard-check" aria-hidden="true" aria-current="page"></i>
+            <a href="{% url 'rentals:my_rentals' %}"
+            class="app-mobile-link {% if active_nav == 'rentals' %}is-active{% endif %}" aria-label="My Rentals"
+            {% if active_nav == 'rentals' %}aria-current="page"{% endif %}>
+                <i class="bi bi-clipboard-check" aria-hidden="true"></i>
                 <span>My Rentals</span>
-            </span>
+            </a>
         {% endif %}
 
         {% if profile_url %}
