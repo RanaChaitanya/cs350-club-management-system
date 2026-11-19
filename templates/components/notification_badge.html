@@ -1,0 +1,20 @@
+{% if user.is_authenticated %}
+    <a href="{% url 'notifications:inbox' %}"
+        class="app-icon-button"
+        title="Notifications"
+        aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}"
+        {% if active_nav == 'notifications' %}aria-current="page"{% endif %}>
+
+        <i class="bi bi-bell" aria-hidden="true"></i>
+
+        {% if unread_notification_count > 0 %}
+            <span class="app-notification-count" aria-hidden="true">
+                {% if unread_notification_count > 99 %}
+                    99+
+                {% else %}
+                    {{ unread_notification_count }}
+                {% endif %}
+            </span>
+        {% endif %}
+    </a>
+{% endif %}

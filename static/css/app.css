@@ -213,15 +213,23 @@ a.app-icon-button:hover {
     position: absolute;
     top: 0;
     right: 0;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
     min-width: 18px;
     height: 18px;
     padding: 0 4px;
-    border-radius: 9px;
+
+    border-radius: 999px;
     background-color: var(--color-danger);
-    color: white;
+    color: #FFFFFF;
+
     font-size: 11px;
-    line-height: 18px;
-    text-align: center;
+    font-weight: 700;
+    line-height: 1;
+    pointer-events: none;
 }
 
 /*  Mobile Bottom Navigation  */
@@ -296,4 +304,132 @@ a.app-mobile-link:hover {
     .app-header {
         min-height: 56px;
     }
+}
+
+/*  Status Badges  */
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.status-badge--available {
+    color: #166534;
+    background-color: #DCFCE7;
+}
+
+.status-badge--handover {
+    color: #92400E;
+    background-color: #FEF3C7;
+}
+
+.status-badge--loan {
+    color: #1D4ED8;
+    background-color: #DBEAFE;
+}
+
+.status-badge--checkin {
+    color: #6D28D9;
+    background-color: #EDE9FE;
+}
+
+.status-badge--unavailable {
+    color: #991B1B;
+    background-color: #FEE2E2;
+}
+
+.status-badge--default {
+    color: #55535B;
+    background-color: #EBEAEC;
+}
+
+/*  Confirmation Modal  */
+
+.modal-content {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--color-border);
+}
+
+.modal-title {
+    color: var(--color-text);
+    font-weight: 600;
+}
+
+.modal-body {
+    color: var(--color-text-secondary);
+}
+
+/* Destructive Buttons for Confirmation Modal */
+
+.btn-danger {
+    --bs-btn-bg: #B42318;
+    --bs-btn-border-color: #B42318;
+    --bs-btn-hover-bg: #912018;
+    --bs-btn-hover-border-color: #912018;
+    --bs-btn-active-bg: #7A1B15;
+    --bs-btn-active-border-color: #7A1B15;
+}
+
+/*  Photo Upload  */
+
+.photo-upload {
+    width: 100%;
+}
+
+.photo-previews {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.photo-previews:empty {
+    display: none;
+}
+
+.photo-preview {
+    width: 110px;
+    min-width: 0;
+}
+
+.photo-preview img {
+    display: block;
+    width: 100%;
+    height: 96px;
+    object-fit: cover;
+
+    background-color: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+}
+
+.photo-preview-name {
+    margin: 4px 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.photo-preview .btn {
+    font-size: 12px;
+}
+
+.photo-upload .form-control:focus-visible,
+.photo-upload button:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
 }

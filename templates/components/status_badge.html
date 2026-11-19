@@ -1,0 +1,13 @@
+{% if status == "Available" %}
+    <span class="status-badge status-badge--available"> Available </span>
+{% elif status == "Awaiting Handover" %}
+    <span class="status-badge status-badge--handover"> Awaiting Handover </span>
+{% elif status == "On Loan" %}
+    <span class="status-badge status-badge--loan"> On Loan </span>
+{% elif status == "Awaiting Check-in" %}
+    <span class="status-badge status-badge--checkin"> Awaiting Check-in </span>
+{% elif status == "Unavailable" %}
+    <span class="status-badge status-badge--unavailable"> Unavailable </span>
+{% else %}
+    <span class="status-badge status-badge--default"> {{ status|default:"Unknown" }} </span>
+{% endif %}

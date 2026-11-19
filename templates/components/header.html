@@ -23,18 +23,7 @@
             </nav>
 
             <div class="app-header-actions">
-                {% if user.is_staff %}
-                    <a href="{% url 'core:manage' %}" class="app-icon-button d-md-none" aria-label="Manage" title="Manage">
-                        <i class="bi bi-grid" aria-hidden="true"></i>
-                    </a>
-                {% endif %}
-
-                <a href="{% url 'notifications:inbox' %}" class="app-icon-button" aria-label="Notifications" title="Notifications">
-                    <i class="bi bi-bell" aria-hidden="true"></i>
-                    {% if unread_notification_count %}
-                        <span class="app-notification-count"> {{ unread_notification_count }} </span>
-                    {% endif %}
-                </a>
+                {% include "components/notification_badge.html" %}
             </div>
         {% endif %}
     </div>
