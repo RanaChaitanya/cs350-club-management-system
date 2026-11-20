@@ -1,19 +1,12 @@
-{% if user.is_authenticated or request.resolver_match.view_name == "core:home" %}
+{% if user.is_authenticated %}
     <nav class="app-mobile-nav d-md-none" aria-label="Mobile navigation">
         
-        {% if items_url %}
-            <a href="{{ items_url }}"
-            class="app-mobile-link {% if request.resolver_match.app_name == 'core' or request.resolver_match.app_name == 'items' %}is-active{% endif %}"
-            {% if request.resolver_match.app_name == 'core' or request.resolver_match.app_name == 'items' %}aria-current="page"{% endif %}>
-                <i class="bi bi-box-seam" aria-hidden="true"></i>
-                <span>Items</span>
-            </a>
-        {% else %}
-            <span class="app-mobile-link is-disabled">
-                <i class="bi bi-clipboard-check" aria-hidden="true" aria-current="page"></i>
-                <span>Items</span>
-            </span>
-        {% endif %}
+        <a href="{% url 'items:list' %}"
+        class="app-mobile-link {% if active_nav == 'items' %}is-active{% endif %}"
+        {% if active_nav == 'items' %}aria-current="page"{% endif %}>
+            <i class="bi bi-box-seam" aria-hidden="true"></i>
+            <span>Items</span>
+        </a>
 
         {% if user.is_staff %}
             <a href="{% url 'core:manage' %}"
@@ -31,17 +24,11 @@
             </a>
         {% endif %}
 
-        {% if profile_url %}
-            <a href="{{ profile_url }}"
-            class="app-mobile-link {% if request.resolver_match.app_name == 'accounts' %}is-active{% endif %}">
-                <i class="bi bi-person" aria-hidden="true" aria-current="page"></i>
-                <span>My Page</span>
-            </a>
-        {% else %}
-            <span class="app-mobile-link is-disabled">
-                <i class="bi bi-person" aria-hidden="true" aria-current="page"></i>
-                <span>My Page</span>
-            </span>
-        {% endif %}
+        <a href="{% url 'accounts:my_page' %}"
+        class="app-mobile-link {% if active_nav == 'profile' %}is-active{% endif %}"
+        {% if active_nav == 'profile' %}aria-current="page"{% endif %}>
+            <i class="bi bi-person" aria-hidden="true"></i>
+            <span>My Page</span>
+        </a>
     </nav>
 {% endif %}
