@@ -1,0 +1,30 @@
+<header class="app-navbar sticky-top">
+    <div class="container app-header">
+        <a class="navbar-brand m-0 text-decoration-none" href="{% url 'items:list' %}"> Club Equipment </a>
+        {% if user.is_authenticated %}
+            <nav class="app-desktop-nav d-none d-md-flex" aria-label="Main navigation">
+                <a href="{% url 'items:list' %}"
+                    class="app-nav-link {% if active_nav == 'items' %}is-active{% endif %}"
+                    {% if active_nav == 'items' %}aria-current="page"{% endif %}> Items </a>
+
+                {% if user.is_staff %}
+                    <a href="{% url 'core:manage' %}"
+                    class="app-nav-link {% if active_nav == 'manage' %}is-active{% endif %}"
+                    {% if active_nav == 'manage' %}aria-current="page"{% endif %}> Manage </a>
+                {% else %}
+                    <a href="{% url 'rentals:my_rentals' %}"
+                    class="app-nav-link {% if active_nav == 'rentals' %}is-active{% endif %}"
+                    {% if active_nav == 'rentals' %}aria-current="page"{% endif %}> My Rentals </a>
+                {% endif %}
+
+                <a href="{% url 'accounts:my_page' %}"
+                    class="app-nav-link {% if active_nav == 'profile' %}is-active{% endif %}"
+                    {% if active_nav == 'profile' %}aria-current="page"{% endif %}> My Page </a>
+            </nav>
+
+            <div class="app-header-actions">
+                {% include "components/notification_badge.html" %}
+            </div>
+        {% endif %}
+    </div>
+</header>

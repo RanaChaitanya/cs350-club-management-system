@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Manage | Club Equipment{% endblock %}
+
+{% block content %}
+<h1 class="page-title mb-4">Manage</h1>
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+    <div class="col">
+        <a href="{% url 'rentals:manage_requests' %}" class="app-card d-block p-3 text-decoration-none"> Requests </a>
+    </div>
+    <div class="col">
+        <a href="{% url 'returns:check_in' %}" class="app-card d-block p-3 text-decoration-none"> Return Check-ins </a>
+    </div>
+    <div class="col">
+        <a href="{% url 'items:manage' %}" class="app-card d-block p-3 text-decoration-none"> Items </a>
+    </div>
+    <div class="col">
+        <a href="{% url 'returns:overdue' %}" class="app-card d-block p-3 text-decoration-none"> Overdue Rentals </a>
+    </div>
+    <div class="col">
+        <a href="{% url 'accounts:members' %}" class="app-card d-block p-3 text-decoration-none"> Members & Invitations</a>
+    </div>
+    <div class="col">
+        <a href="{% url 'returns:history' %}" class="app-card d-block p-3 text-decoration-none"> Rental History & Statistics </a>
+    </div>
+</div>
+{% endblock %}

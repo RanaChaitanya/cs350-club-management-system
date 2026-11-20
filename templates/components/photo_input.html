@@ -1,0 +1,43 @@
+<div class="photo-upload" data-photo-upload data-min-photos="{{ min_photos|default:'0' }}" data-max-photos="5">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <label class="form-label fw-semibold mb-0" for="{{ photo_id }}-gallery">
+            Photos
+            {% if min_photos %}
+                <span class="text-secondary fw-normal"> (required) </span>
+            {% else %}
+                <span class="text-secondary fw-normal"> (optional) </span>
+            {% endif %}
+        </label>
+        <span class="small text-secondary" data-photo-count aria-live="polite"> 0 / 5 </span>
+    </div>
+
+    <input type="file"
+        id="{{ photo_id }}-gallery"
+        name="{{ photo_field_name|default:'photos' }}"
+        class="form-control"
+        accept="image/jpeg,image/png,image/webp"
+        multiple
+        data-photo-gallery
+        aria-describedby="{{ photo_id }}-help">
+
+    <input type="file"
+        id="{{ photo_id }}-camera"
+        class="visually-hidden"
+        accept="image/jpeg,image/png,image/webp"
+        capture="environment"
+        data-photo-camera
+        tabindex="-1">
+
+    <button type="button" class="btn btn-outline-secondary mt-2" data-photo-camera-button hidden>
+        <i class="bi bi-camera me-2" aria-hidden="true"></i>
+        Take Photo
+    </button>
+
+    <div class="photo-previews mt-3" data-photo-previews aria-label="Selected photos"></div>
+
+    <p class="small text-secondary mt-2 mb-0" id="{{ photo_id }}-help">
+        JPG, PNG, WebP · Max 5 · 10 MB each
+    </p>
+
+    <div class="text-danger small mt-2 d-none" data-photo-error role="alert"></div>
+</div>

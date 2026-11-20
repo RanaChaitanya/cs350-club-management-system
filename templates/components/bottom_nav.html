@@ -1,0 +1,34 @@
+{% if user.is_authenticated %}
+    <nav class="app-mobile-nav d-md-none" aria-label="Mobile navigation">
+        
+        <a href="{% url 'items:list' %}"
+        class="app-mobile-link {% if active_nav == 'items' %}is-active{% endif %}"
+        {% if active_nav == 'items' %}aria-current="page"{% endif %}>
+            <i class="bi bi-box-seam" aria-hidden="true"></i>
+            <span>Items</span>
+        </a>
+
+        {% if user.is_staff %}
+            <a href="{% url 'core:manage' %}"
+            class="app-mobile-link {% if active_nav == 'manage' %}is-active{% endif %}" aria-label="Manage"
+            {% if active_nav == 'manage' %}aria-current="page"{% endif %}>
+                <i class="bi bi-grid" aria-hidden="true"></i>
+                <span>Manage</span>
+            </a>
+        {% else %}
+            <a href="{% url 'rentals:my_rentals' %}"
+            class="app-mobile-link {% if active_nav == 'rentals' %}is-active{% endif %}" aria-label="My Rentals"
+            {% if active_nav == 'rentals' %}aria-current="page"{% endif %}>
+                <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                <span>My Rentals</span>
+            </a>
+        {% endif %}
+
+        <a href="{% url 'accounts:my_page' %}"
+        class="app-mobile-link {% if active_nav == 'profile' %}is-active{% endif %}"
+        {% if active_nav == 'profile' %}aria-current="page"{% endif %}>
+            <i class="bi bi-person" aria-hidden="true"></i>
+            <span>My Page</span>
+        </a>
+    </nav>
+{% endif %}

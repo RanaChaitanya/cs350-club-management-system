@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Log in | Club Equipment{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-md-6 col-lg-4">
+        <div class="app-card p-4">
+            <h1 class="page-title mb-4">Log in</h1>
+            <form method="post">
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger" role="alert"> {{ form.non_field_errors }} </div>
+                {% endif %}
+                <div class="mb-3">
+                    <label for="id_username" class="form-label"> User ID </label>
+                    <input
+                        type="text"
+                        name="username"
+                        id="id_username"
+                        class="form-control"
+                        value="{{ form.username.value|default_if_none:'' }}"
+                        autocomplete="username"
+                        required
+                        autofocus
+                    >
+                </div>
+
+                <div class="mb-4">
+                    <label for="id_password" class="form-label"> Password </label>
+                    <input
+                        type="password"
+                        name="password"
+                        id="id_password"
+                        class="form-control"
+                        autocomplete="current-password"
+                        required
+                    >
+                </div>
+
+                {% if next %}
+                    <input type="hidden" name="next" value="{{ next }}">
+                {% endif %}
+
+                <button type="submit" class="btn btn-primary w-100"> Log in </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

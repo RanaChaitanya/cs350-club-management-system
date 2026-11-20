@@ -1,3 +1,10 @@
+from django.urls import path
+from . import views
+
 app_name = "items"
 
-urlpatterns = []
+urlpatterns = [
+    path("", views.ItemListView.as_view(), name="list"),
+    path("manage/", views.ItemManageView.as_view(), name="manage"),
+    path("<int:pk>/", views.ItemDetailView.as_view(), name="detail"),
+]
