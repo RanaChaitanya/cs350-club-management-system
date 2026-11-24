@@ -173,7 +173,7 @@ A photo belongs to **exactly one** of `item` or `rental`, never both and never n
 | `item` | FK Item, CASCADE, null | related_name `photos` |
 | `rental` | FK Rental, CASCADE, null | related_name `photos` |
 | `kind` | varchar(30) | `PhotoKind` |
-| `storage_path` | varchar(500), unique | path of the file on disk |
+| `storage_path` | varchar(500), unique | Python attribute is `image` (`ImageField`, `upload_to=photo_upload_to`) |
 | `file_size_bytes` | int | 1 to 10 485 760 (10 MB) |
 | `mime_type` | varchar(50) | |
 | `uploaded_by` | FK Member, PROTECT | related_name `uploaded_photos` |
@@ -216,17 +216,17 @@ An audit trail of status changes for items and rentals.
 
 ### 4.10 `warning` (`Warning`)
 
-A warning a manager gave about a rental. The fields of this model are provisional and still have to be checked against the project specification.
+A warning a manager gave about a rental.
 
 | Column | Type | Notes |
 |--------|------|-------|
 | `id` | bigint PK | |
 | `rental` | FK Rental, CASCADE | related_name `warnings` |
-| `recipient` | FK Member, CASCADE | related_name `received_warnings` |
+| `recipient` | FK Member, CASCADE | related_name `received_warnings` (denormalized from `rental.member` for direct queries) |
 | `issued_by` | FK Member, PROTECT | related_name `issued_warnings` |
 | `channel` | varchar(20) | `WarningChannel` (In-person or Phone) |
-
-There is currently no date or text on a warning.
+| `note` | text, null | optional details about the warning |
+| `issued_at` | datetime | set automatically |
 
 ## 5. Rules enforced by the database
 
