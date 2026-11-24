@@ -1,9 +1,8 @@
-from datetime import timedelta
 
 import pytest
 from django.core.management import call_command
 from django.utils import timezone
-
+from datetime import timedelta
 from core import scheduler
 from core.scheduler import JobRegistry, periodic_job
 
