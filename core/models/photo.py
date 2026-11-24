@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+from core.photos import photo_upload_to
+
 from .choices import PhotoKind
 from .item import Item
 from .rental import Rental
@@ -28,7 +30,12 @@ class Photo(models.Model):
 
     kind = models.CharField(max_length=30, choices=PhotoKind.choices)
 
-    storage_path = models.CharField(max_length=500, unique=True)
+    image = models.ImageField(
+        upload_to=photo_upload_to,
+        max_length=500,
+        unique=True,
+        db_column="storage_path",
+    )
     file_size_bytes = models.IntegerField()
     mime_type = models.CharField(max_length=50)
 
@@ -59,10 +66,6 @@ class Photo(models.Model):
                 condition=Q(kind__in=PhotoKind.values),
                 name="ck_photo_kind",
             ),
-            models.CheckConstraint(
-                condition=Q(file_size_bytes__lte=10485760),
-                name="ck_photo_max_size",
-            ),
         ]
         indexes = [
             models.Index(fields=["item"], name="idx_photo_item"),
@@ -70,4 +73,4 @@ class Photo(models.Model):
         ]
 
     def __str__(self):
-        return self.storage_path
+        return self.image.name

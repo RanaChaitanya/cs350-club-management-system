@@ -6,13 +6,7 @@ from .choices import WarningChannel
 from .rental import Rental
 
 
-# PROPOSED MODEL: the report lists this entity but gives no DDL.
-# Confirm these fields with your team before finalizing.
 class Warning(models.Model):
-    class Channel(models.TextChoices):
-        IN_PERSON = "In-person", "In-person"
-        PHONE = "Phone", "Phone"
-
     id = models.BigAutoField(primary_key=True)
 
     rental = models.ForeignKey(Rental, on_delete=models.CASCADE, related_name="warnings")
@@ -30,6 +24,9 @@ class Warning(models.Model):
     )
 
     channel = models.CharField(max_length=20, choices=WarningChannel.choices)
+
+    note = models.TextField(null=True, blank=True)
+    issued_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = "warning"
