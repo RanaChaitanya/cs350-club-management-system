@@ -4,4 +4,89 @@
 
 {% block content %}
     <h1 class="page-title mb-4">Rental Handover</h1>
+    {% load i18n %}
+    {% url 'rentals:manage_requests' as requests_url %}
+
+    <section class="app-card p-3 mb-3" aria-labelledby="handover-item">
+        <header class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+            <div>
+                <h2 class="h5 mb-1" id="handover-item">{{ rental.item.name }}</h2>
+                <p class="text-body-secondary mb-0">{{ rental.item.unique_number }}</p>
+            </div>
+            {% include "components/status_badge.html" with status=rental.item.status only %}
+        </header>
+        <p class="mb-1">{{ rental.member.name }} <span class="text-body-secondary">({{ rental.member.user_id }})</span></p>
+        {% if rental.approved_at %}
+            {% if rental.approving_manager %}
+                <p class="mb-1">{% blocktranslate with date=rental.approved_at|date:"Y-m-d H:i" manager=rental.approving_manager.name %}Approved {{ date }} by {{ manager }}{% endblocktranslate %}</p>
+            {% else %}
+                <p class="mb-1">{% blocktranslate with date=rental.approved_at|date:"Y-m-d H:i" %}Approved {{ date }}{% endblocktranslate %}</p>
+            {% endif %}
+        {% endif %}
+        {% if rental.pickup_expires_at %}
+            <p class="mb-0">{% blocktranslate with deadline=rental.pickup_expires_at|date:"Y-m-d H:i" %}Pickup deadline {{ deadline }}{% endblocktranslate %}</p>
+        {% endif %}
+    </section>
+
+    {% if not can_hand_over %}
+        <div class="alert alert-warning" role="alert">{{ blocked_reason }}</div>
+        <a class="btn btn-outline-secondary" href="{{ requests_url }}?tab=awaiting">{% translate "Back to requests" %}</a>
+    {% else %}
+        <form class="app-card p-3" method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            {{ form.parts_snapshot }}
+            {{ form.non_field_errors }}
+            {{ form.parts_snapshot.errors }}
+
+            <fieldset class="mb-4">
+                <legend class="h5">{% translate "Parts checklist" %}</legend>
+                {% if parts %}
+                    <p class="form-text">{% translate "Check each part that is present." %}</p>
+                    {% for part, present, note in form.checklist_rows %}
+                        <div class="row g-2 align-items-center mb-2">
+                            <div class="col-sm-5">
+                                <div class="form-check">
+                                    {{ present }}
+                                    <label class="form-check-label" for="{{ present.id_for_label }}">{{ present.label }}</label>
+                                    {{ present.errors }}
+                                </div>
+                            </div>
+                            <div class="col-sm-7">
+                                <label class="form-label" for="{{ note.id_for_label }}">{{ note.label }}</label>
+                                {{ note }}
+                                {{ note.errors }}
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="mb-0">{% translate "This item has no registered parts." %}</p>
+                {% endif %}
+            </fieldset>
+
+            <fieldset class="mb-4">
+                <legend class="h5">{% translate "Condition photos" %}</legend>
+                {% include "components/photo_input.html" with photo_id="handover-photos" min_photos=1 %}
+                {{ form.photos.errors }}
+            </fieldset>
+
+            <fieldset class="mb-4">
+                <legend class="h5">{% translate "Due date" %}</legend>
+                <label class="form-label" for="{{ form.rental_days.id_for_label }}">{{ form.rental_days.label }}</label>
+                {{ form.rental_days }}
+                {{ form.rental_days.errors }}
+                <p class="form-text mb-0" id="due-date-help">{% translate "Default is 7 days. Choose 1 to 14 days. The due date cannot be changed after handover." %}</p>
+            </fieldset>
+
+            <div class="mb-4">
+                <label class="form-label" for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>
+                {{ form.note }}
+                {{ form.note.errors }}
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary" type="submit">{% translate "Record handover" %}</button>
+                <a class="btn btn-outline-secondary" href="{{ requests_url }}?tab=awaiting">{% translate "Back to requests" %}</a>
+            </div>
+        </form>
+    {% endif %}
 {% endblock %}

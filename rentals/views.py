@@ -1,5 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db.models import Prefetch
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
@@ -11,6 +13,7 @@ from django.views.generic import DetailView, TemplateView
 from core import models
 from core.models import Rental
 from core.permissions import ManagerRequiredMixin
+from core.photos import private_file_response
 from rentals import forms, integrations
 
 from . import services
@@ -26,6 +29,15 @@ class MyRentalsView(LoginRequiredMixin, TemplateView):
         rentals = (
             Rental.objects.filter(member=self.request.user)
             .select_related("item")
+            .prefetch_related(
+                Prefetch(
+                    "photos",
+                    queryset=models.Photo.objects.filter(kind=models.PhotoKind.HANDOVER).order_by(
+                        "uploaded_at", "pk"
+                    ),
+                    to_attr="handover_photos",
+                )
+            )
             .order_by("-requested_at")
         )
         active_rentals = []
@@ -114,6 +126,61 @@ class HandoverView(ManagerRequiredMixin, DetailView):
     template_name = "rentals/handover.html"
     context_object_name = "rental"
     extra_context = {"active_nav": "manage"}
+
+    def get_queryset(self):
+        return Rental.objects.select_related("item", "member", "approving_manager")
+
+    def get_context_data(self, *, form=None, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if form is None:
+            form = forms.HandoverForm(parts=self.object.item.parts.order_by("name"))
+        now = timezone.now()
+        blocked_reason = services.handover_blocked_reason(
+            self.object, item=self.object.item, now=now
+        )
+        context.update(
+            form=form,
+            parts=form.parts,
+            can_hand_over=blocked_reason is None,
+            blocked_reason=blocked_reason,
+            default_due_at=services.compute_due_at(handed_over_at=now),
+        )
+        return context
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        form = forms.HandoverForm(
+            request.POST, request.FILES, parts=self.object.item.parts.order_by("name")
+        )
+        if not form.is_valid():
+            messages.error(
+                request, _("Some fields need attention. Re-select the photos and try again.")
+            )
+            return self.render_to_response(self.get_context_data(form=form))
+
+        try:
+            rental = services.record_handover(
+                rental_id=self.object.pk,
+                manager=request.user,
+                photos=form.cleaned_data["photos"],
+                checklist=form.checklist(),
+                rental_days=form.cleaned_data["rental_days"],
+                note=form.cleaned_data["note"],
+            )
+        except services.RentalActionError as error:
+            messages.error(request, error.message)
+            self.object = self.get_queryset().filter(pk=self.object.pk).first() or self.object
+            return self.render_to_response(self.get_context_data(form=form))
+
+        messages.success(
+            request,
+            _("Handover recorded. %(item)s is due back on %(due)s.")
+            % {
+                "item": rental.item.name,
+                "due": timezone.localtime(rental.due_at).strftime("%Y-%m-%d %H:%M"),
+            },
+        )
+        return redirect(reverse("rentals:manage_requests") + "?tab=awaiting")
 
 
 class RequestRentalView(LoginRequiredMixin, View):
@@ -240,3 +307,15 @@ class RevokeApprovalView(ManagerRequiredMixin, View):
                 % {"member": rental.member.name, "item": rental.item.name},
             )
         return redirect(destination)
+
+
+class RentalPhotoView(LoginRequiredMixin, View):
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        photo = get_object_or_404(
+            models.Photo.objects.filter(rental__isnull=False).select_related("rental"), pk=pk
+        )
+        if not request.user.is_staff and photo.rental.member_id != request.user.pk:
+            raise Http404
+        return private_file_response(photo.image)

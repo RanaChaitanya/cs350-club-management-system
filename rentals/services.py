@@ -9,12 +9,28 @@ import logging
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+from PIL import Image
 
-from core.models import Item, ItemStatus, Member, Rental, RentalStatus
+from core.models import (
+    ChecklistStage,
+    Item,
+    ItemStatus,
+    Member,
+    Photo,
+    PhotoKind,
+    Rental,
+    RentalChecklistResult,
+    RentalStatus,
+)
+from core.photos import MAX_PHOTOS, atomic_with_files, validate_photos
 
+from . import integrations
 from .integrations import (
     NotificationType,
     log_status_change,
@@ -35,6 +51,10 @@ ACTIVE_STATUSES = (
     RentalStatus.RETURN_REQUESTED,
 )
 KST = ZoneInfo("Asia/Seoul")
+PARTS_CHANGED_MESSAGE = gettext_lazy(
+    "The item's parts list changed while you were on this page. "
+    "Reload the page and check the parts again."
+)
 
 logger = logging.getLogger(__name__)
 
@@ -371,3 +391,131 @@ def _expire_pickup(rental_id: int, *, now: datetime, reason: str) -> bool:
             item=item,
         )
         return True
+
+
+def handover_blocked_reason(rental: Rental, *, item: Item, now: datetime) -> str | None:
+    """Return the reason a rental is ineligible for handover, if any."""
+    if rental.status != RentalStatus.APPROVED:
+        return _(
+            "This rental cannot be handed over. Its current status is %(status)s. "
+            "Refresh the requests list."
+        ) % {"status": rental.status}
+    if item.status != ItemStatus.AWAITING_HANDOVER:
+        return _(
+            "This rental cannot be handed over because the item's current status is "
+            "%(status)s. Refresh the requests list."
+        ) % {"status": item.status}
+    if rental.pickup_expires_at is None:
+        return _("The pickup deadline is missing. Review the approval before recording handover.")
+    if now >= rental.pickup_expires_at:
+        return _(
+            "The pickup window for this rental ended on %(deadline)s. "
+            "It will expire automatically; the member can request the item again."
+        ) % {"deadline": timezone.localtime(rental.pickup_expires_at).strftime("%Y-%m-%d %H:%M")}
+    restriction = integrations.restriction_reason(rental.member, now=now)
+    if restriction is not None:
+        return _(
+            "The member is restricted. %(reason)s "
+            "Record the handover after the restriction is lifted, or revoke the approval."
+        ) % {"reason": restriction}
+    return None
+
+
+def record_handover(
+    *,
+    rental_id: int,
+    manager: Member,
+    photos: list[UploadedFile],
+    checklist: dict[int, tuple[bool, str]],
+    rental_days: int = DEFAULT_RENTAL_DAYS,
+    note: str = "",
+) -> Rental:
+    compute_due_at(handed_over_at=timezone.now(), days=rental_days)
+    try:
+        validate_photos(photos, min_count=1, max_count=MAX_PHOTOS)
+    except ValidationError as error:
+        raise RentalActionError(
+            " ".join([*error.messages, _("Add 1 to 5 JPEG, PNG or WebP photos and try again.")])
+        ) from error
+
+    try:
+        with atomic_with_files() as saved:
+            item, rental = _lock_rental(rental_id)
+            now = timezone.now()
+            blocked_reason = handover_blocked_reason(rental, item=item, now=now)
+            if blocked_reason is not None:
+                raise RentalActionError(blocked_reason)
+
+            parts = list(item.parts.order_by("name"))
+            if checklist.keys() != {part.pk for part in parts}:
+                raise RentalActionError(str(PARTS_CHANGED_MESSAGE))
+
+            rental.handed_over_at = now
+            rental.handover_manager = manager
+            rental.due_at = compute_due_at(handed_over_at=now, days=rental_days)
+            _change_status(
+                rental,
+                RentalStatus.ON_LOAN,
+                changed_by=manager,
+                reason=note.strip() or None,
+                update_fields=("handed_over_at", "handover_manager", "due_at"),
+            )
+            _change_status(item, ItemStatus.ON_LOAN, changed_by=manager)
+
+            results = []
+            for part in parts:
+                is_present, part_note = checklist[part.pk]
+                results.append(
+                    RentalChecklistResult(
+                        rental=rental,
+                        stage=ChecklistStage.HANDOVER,
+                        part_name=part.name,
+                        expected_quantity=part.quantity,
+                        is_present=is_present,
+                        note=part_note.strip() or None,
+                    )
+                )
+            RentalChecklistResult.objects.bulk_create(results)
+
+            for file in photos:
+                try:
+                    file.seek(0)
+                    try:
+                        with Image.open(file) as image:
+                            mime_type = Image.MIME[image.format]
+                    finally:
+                        file.seek(0)
+                    photo = Photo(
+                        rental=rental,
+                        kind=PhotoKind.HANDOVER,
+                        image=file,
+                        file_size_bytes=file.size,
+                        mime_type=mime_type,
+                        uploaded_by=manager,
+                    )
+                    photo.image.save(file.name, file, save=False)
+                except OSError as error:
+                    raise RentalActionError(
+                        _("Photo upload failed. Check your network and try again.")
+                    ) from error
+                try:
+                    photo.save()
+                finally:
+                    saved.track(photo.image)
+
+            notify(
+                rental.member,
+                NotificationType.HANDOVER_COMPLETED,
+                _("Handover for %(item)s is complete. Return it by %(due)s.")
+                % {
+                    "item": item.name,
+                    "due": timezone.localtime(rental.due_at).strftime("%Y-%m-%d %H:%M"),
+                },
+                rental=rental,
+                item=item,
+            )
+            return rental
+    except IntegrityError as error:
+        raise RentalActionError(
+            _("The handover could not be saved. Refresh the requests list and try again.")
+        ) from error

@@ -12,4 +12,5 @@ urlpatterns = [
     path("<int:pk>/approve/", views.ApproveRentalView.as_view(), name="approve"),
     path("<int:pk>/reject/", views.RejectRentalView.as_view(), name="reject"),
     path("<int:pk>/revoke/", views.RevokeApprovalView.as_view(), name="revoke"),
+    path("photos/<int:pk>/", views.RentalPhotoView.as_view(), name="photo"),
 ]

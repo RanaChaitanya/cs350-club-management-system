@@ -53,6 +53,17 @@
                 <dd class="col-sm-8">{{ rental.due_at|date:"Y-m-d H:i" }}</dd>
             {% endif %}
         </dl>
+        {% if rental.handover_photos %}
+            <p class="fw-semibold mt-2 mb-1">{% translate "Handover photos" %}</p>
+            <div class="d-flex flex-wrap gap-2">
+                {% for photo in rental.handover_photos %}
+                    {% url 'rentals:photo' photo.pk as photo_url %}
+                    <a href="{{ photo_url }}" target="_blank" rel="noopener">
+                        <img src="{{ photo_url }}" class="img-thumbnail object-fit-cover" width="96" height="96" alt="{% blocktranslate with number=forloop.counter %}Handover photo {{ number }}{% endblocktranslate %}">
+                    </a>
+                {% endfor %}
+            </div>
+        {% endif %}
         {% if rental_details_template %}
             {% include rental_details_template with rental=rental %}
         {% endif %}
