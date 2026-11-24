@@ -9,7 +9,7 @@
 ### What has to be done
 - After creating the database and schema:
     - updating the config/settings.py file with the database URL
-        This needs to change(i didnt donwload postgres yet so will deal with it tmrw)
+        This needs to change( for development purposes probably everyone will have to set it themselves, with a docker container ready we should be able to have one setup working for everyone)
         ```python
         DATABASES = {
             'default': {
