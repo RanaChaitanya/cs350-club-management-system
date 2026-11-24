@@ -37,12 +37,3 @@ class ManagerRequiredMixin(LoginRequiredMixin):
         if request.user.is_authenticated and not user_is_manager(request.user):
             raise PermissionDenied
         return super().dispatch(request, *args, **kwargs)
-
-
-class MemberRequiredMixin(LoginRequiredMixin):
-    """Allow members, but not managers."""
-
-    def dispatch(self, request, *args, **kwargs):
-        if request.user.is_authenticated and request.user.is_staff:
-            raise PermissionDenied
-        return super().dispatch(request, *args, **kwargs)

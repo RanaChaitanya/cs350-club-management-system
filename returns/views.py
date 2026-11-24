@@ -1,9 +1,9 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import DetailView, TemplateView
 from core.models import Rental
-from core.permissions import ManagerRequiredMixin, MemberRequiredMixin
+from core.permissions import ManagerRequiredMixin
 
-class ReturnRequestView(MemberRequiredMixin, DetailView):
+class ReturnRequestView(LoginRequiredMixin, DetailView):
     model = Rental
     template_name = "returns/request.html"
     context_object_name = "rental"

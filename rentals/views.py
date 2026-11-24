@@ -1,9 +1,9 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import DetailView, TemplateView
 from core.models import Rental
-from core.permissions import ManagerRequiredMixin, MemberRequiredMixin
+from core.permissions import ManagerRequiredMixin
 
-class MyRentalsView(MemberRequiredMixin, TemplateView):
+class MyRentalsView(LoginRequiredMixin, TemplateView):
     template_name = "rentals/my_rentals.html"
     extra_context = {"active_nav": "rentals"}
 

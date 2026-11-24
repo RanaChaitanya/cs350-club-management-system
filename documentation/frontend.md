@@ -48,11 +48,10 @@ Navigation is separated based on the user's role.
 
 **Managers:** Items, Manage, My Page, Notifications
 
-Managers cannot access member-only rental pages, while members cannot access management pages. This is enforced through the following mixins:
+Managers can also use every member page, while members cannot access management pages (SRS, Screen Requirements). This is enforced through the following mixins:
 
-- `ManagerRequiredMixin`: Manager-only pages
-- `MemberRequiredMixin`: Member-only pages
-- `LoginRequiredMixin`: Pages accessible to both roles
+- `ManagerRequiredMixin` (`core.permissions`): Manager-only pages
+- `LoginRequiredMixin` (`django.contrib.auth.mixins`): Member pages, accessible to both roles
 
 Navigation highlighting uses the `active_nav` variable, with the following values:
 
