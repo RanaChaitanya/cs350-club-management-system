@@ -91,6 +91,13 @@ def days_until_due(due_at: datetime, *, now: datetime | None = None) -> int:
     return (due_at.astimezone(KST).date() - now.astimezone(KST).date()).days
 
 
+def days_late(due_at: datetime, *, requested_at: datetime) -> int:
+    """FR-DUE-04: lateness is judged by the return request time. 0 = on time, else KST days late."""
+    if requested_at <= due_at:
+        return 0
+    return max(1, -days_until_due(due_at, now=requested_at))
+
+
 def _rental_not_found() -> RentalActionError:
     return RentalActionError(_("This rental no longer exists. Refresh the rental list."))
 

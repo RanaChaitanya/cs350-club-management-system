@@ -24,6 +24,10 @@
             {% elif rental.days_overdue %}
                 <p class="mb-2 text-danger">{% blocktranslate count days=rental.days_overdue %}{{ days }} day overdue{% plural %}{{ days }} days overdue{% endblocktranslate %}</p>
             {% endif %}
+        {% elif rental.return_days_late == 0 %}
+            <p class="mb-2">{% translate "Return requested on time" %}</p>
+        {% elif rental.return_days_late %}
+            <p class="mb-2 text-danger">{% blocktranslate count days=rental.return_days_late %}Return requested {{ days }} day late{% plural %}Return requested {{ days }} days late{% endblocktranslate %}</p>
         {% endif %}
     {% elif rental.status == "Rejected" and rental.rejection_reason %}
         <p class="mb-2">{% blocktranslate with reason=rental.rejection_reason %}Reason: {{ reason }}{% endblocktranslate %}</p>

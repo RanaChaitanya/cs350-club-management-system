@@ -338,6 +338,16 @@ def test_handover_renders_checklist_and_due_choices(
     assert b'<option value="7" selected>7 days (due 2026-12-02 23:59)</option>' in response.content
 
 
+def test_handover_asks_for_confirmation_before_submit(manager_client, approved_rental):
+    response = manager_client.get(handover_url(approved_rental))
+
+    form = response.content.split(b"<form", 1)[1].split(b"</form>", 1)[0]
+    assert b'data-bs-target="#confirm-handover"' in form
+    assert b'id="confirm-handover"' in form
+    assert form.count(b'type="submit"') == 1
+    assert b"Record handover?" in form
+
+
 def test_handover_shows_blocked_reason_without_form(manager_client, approved_rental):
     approved_rental.status = RentalStatus.CANCELLED
     approved_rental.save(update_fields=["status"])

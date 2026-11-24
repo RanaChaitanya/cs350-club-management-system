@@ -51,6 +51,13 @@ class MyRentalsView(LoginRequiredMixin, TemplateView):
             rental.days_overdue = (
                 -rental.days_left if rental.days_left is not None and rental.days_left < 0 else None
             )
+            rental.return_days_late = (
+                services.days_late(rental.due_at, requested_at=rental.return_requested_at)
+                if rental.status == models.RentalStatus.RETURN_REQUESTED
+                and rental.due_at
+                and rental.return_requested_at
+                else None
+            )
             if rental.status in services.ACTIVE_STATUSES:
                 active_rentals.append(rental)
             else:

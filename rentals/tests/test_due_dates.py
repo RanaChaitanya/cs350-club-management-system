@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from rentals.services import KST, RentalActionError, compute_due_at, days_until_due
+from rentals.services import KST, RentalActionError, compute_due_at, days_late, days_until_due
 
 
 @pytest.mark.parametrize(
@@ -42,3 +42,18 @@ def test_days_until_due_uses_kst_calendar_dates(now, expected):
     due_at = datetime(2026, 10, 12, 23, 59, 59, tzinfo=KST)
 
     assert days_until_due(due_at, now=now) == expected
+
+
+@pytest.mark.parametrize(
+    ("requested_at", "expected"),
+    [
+        (datetime(2026, 10, 10, 10, tzinfo=KST), 0),
+        (datetime(2026, 10, 12, 23, 59, 59, tzinfo=KST), 0),
+        (datetime(2026, 10, 13, 0, 0, tzinfo=KST), 1),
+        (datetime(2026, 10, 15, 9, tzinfo=KST), 3),
+    ],
+)
+def test_days_late_judges_by_return_request_time(requested_at, expected):
+    due_at = datetime(2026, 10, 12, 23, 59, 59, tzinfo=KST)
+
+    assert days_late(due_at, requested_at=requested_at) == expected

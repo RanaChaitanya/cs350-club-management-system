@@ -250,6 +250,33 @@ def test_my_rentals_shows_due_date_without_overdue_for_pending_return(client, me
     assert response.context["active_rentals"][0].days_left is None
 
 
+@pytest.mark.parametrize(
+    ("requested_after_due", "text", "danger"),
+    [
+        (timedelta(days=-1), "Return requested on time", False),
+        (timedelta(days=2), "Return requested 2 days late", True),
+    ],
+)
+def test_my_rentals_judges_pending_return_by_request_time(
+    client, member, item, requested_after_due, text, danger
+):
+    due_at = datetime(2026, 10, 12, 23, 59, 59, tzinfo=KST)
+    Rental.objects.create(
+        item=item,
+        member=member,
+        status=RentalStatus.RETURN_REQUESTED,
+        due_at=due_at,
+        return_requested_at=due_at + requested_after_due,
+    )
+    client.force_login(member)
+
+    response = client.get(reverse("rentals:my_rentals"))
+
+    css = "mb-2 text-danger" if danger else "mb-2"
+    assert f'<p class="{css}">{text}</p>'.encode() in response.content
+    assert b"overdue" not in response.content.lower()
+
+
 def test_my_rentals_only_shows_cancel_modal_for_requested_and_approved(client, member, make_item):
     rentals = {
         status: Rental.objects.create(item=make_item(), member=member, status=status)

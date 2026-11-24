@@ -84,8 +84,25 @@
             </div>
 
             <div class="d-flex flex-wrap gap-2">
-                <button class="btn btn-primary" type="submit">{% translate "Record handover" %}</button>
+                <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#confirm-handover">{% translate "Record handover" %}</button>
                 <a class="btn btn-outline-secondary" href="{{ requests_url }}?tab=awaiting">{% translate "Back to requests" %}</a>
+            </div>
+
+            {# UI-04: handover cannot be undone. The modal sits inside the form so its submit button sends the photos too; it closes on submit so photo errors stay visible. #}
+            <div class="modal fade" id="confirm-handover" tabindex="-1" aria-labelledby="confirm-handover-title" aria-describedby="confirm-handover-description" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 class="modal-title fs-5" id="confirm-handover-title">{% translate "Record handover?" %}</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+                        </div>
+                        <div class="modal-body" id="confirm-handover-description">{% translate "The rental and the item will become On Loan and the member will be notified. The handover record and the due date cannot be changed afterwards." %}</div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% translate "Keep editing" %}</button>
+                            <button type="submit" class="btn btn-primary" data-bs-dismiss="modal">{% translate "Record handover" %}</button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </form>
     {% endif %}
