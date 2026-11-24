@@ -65,6 +65,12 @@ def compute_due_at(*, handed_over_at: datetime, days: int = DEFAULT_RENTAL_DAYS)
     return datetime.combine(due_date, time(23, 59, 59), tzinfo=KST)
 
 
+def days_until_due(due_at: datetime, *, now: datetime | None = None) -> int:
+    """Whole calendar days (KST) from today until the due date; negative = days overdue."""
+    now = timezone.now() if now is None else now
+    return (due_at.astimezone(KST).date() - now.astimezone(KST).date()).days
+
+
 def _rental_not_found() -> RentalActionError:
     return RentalActionError(_("This rental no longer exists. Refresh the rental list."))
 

@@ -3,5 +3,31 @@
 {% block title %}My Rentals | Club Equipment{% endblock %}
 
 {% block content %}
+    {% load i18n %}
     <h1 class="page-title mb-4">My Rentals</h1>
+
+    <section class="mb-4" aria-labelledby="active-rentals-heading">
+        <h2 class="h4 mb-3" id="active-rentals-heading">{% translate "Active rentals" %}</h2>
+        <div class="d-grid gap-3">
+            {% for rental in active_rentals %}
+                {% include "rentals/includes/rental_card.html" %}
+            {% empty %}
+                <div>
+                    <p>{% translate "You have no active rentals." %}</p>
+                    <a href="{% url 'items:list' %}">{% translate "Browse items" %}</a>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section aria-labelledby="past-rentals-heading">
+        <h2 class="h4 mb-3" id="past-rentals-heading">{% translate "Past rentals" %}</h2>
+        <div class="d-grid gap-3">
+            {% for rental in past_rentals %}
+                {% include "rentals/includes/rental_card.html" %}
+            {% empty %}
+                <p>{% translate "No past rentals yet." %}</p>
+            {% endfor %}
+        </div>
+    </section>
 {% endblock %}

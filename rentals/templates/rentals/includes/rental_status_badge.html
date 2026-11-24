@@ -1,0 +1,2 @@
+{% load i18n %}
+<span class="status-badge status-badge--{% if status == 'Approved' %}handover{% elif status == 'On Loan' %}loan{% elif status == 'Return Requested' %}checkin{% elif status == 'Returned' %}available{% elif status == 'Lost' %}unavailable{% else %}default{% endif %}">{% translate status %}</span>

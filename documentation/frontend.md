@@ -125,7 +125,7 @@ A reusable Bootstrap modal for actions requiring confirmation, such as rejecting
 Parameters:
 
 - Required: `modal_id`, `modal_title`, `modal_message`
-- Optional: `confirm_label`, `danger`, `action_url`
+- Optional: `confirm_label`, `cancel_label` (default "Cancel"), `danger`, `action_url`
 
 Example:
 

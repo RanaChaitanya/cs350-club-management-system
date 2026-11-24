@@ -1,0 +1,12 @@
+{# Include with {% include "rentals/request_form.html" with item=item %}. Requires item, user and csrf_token from the context. #}
+{% load i18n %}
+{% if user.is_authenticated and item.status == "Available" %}
+    <form method="post" action="{% url 'rentals:request' item.pk %}">
+        {% csrf_token %}
+        <div class="mb-3">
+            <label class="form-label" for="rental-purpose-{{ item.pk }}">{% translate "Purpose (optional)" %}</label>
+            <textarea class="form-control" id="rental-purpose-{{ item.pk }}" name="purpose_note" rows="2" maxlength="500"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">{% translate "Request" %}</button>
+    </form>
+{% endif %}
