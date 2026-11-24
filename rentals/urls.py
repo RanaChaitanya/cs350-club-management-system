@@ -9,4 +9,7 @@ urlpatterns = [
     path("<int:pk>/handover/", views.HandoverView.as_view(), name="handover"),
     path("request/<int:item_id>/", views.RequestRentalView.as_view(), name="request"),
     path("<int:pk>/cancel/", views.CancelRentalView.as_view(), name="cancel"),
+    path("<int:pk>/approve/", views.ApproveRentalView.as_view(), name="approve"),
+    path("<int:pk>/reject/", views.RejectRentalView.as_view(), name="reject"),
+    path("<int:pk>/revoke/", views.RevokeApprovalView.as_view(), name="revoke"),
 ]

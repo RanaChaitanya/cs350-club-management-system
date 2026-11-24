@@ -1,0 +1,38 @@
+{# Parameters: rental (with pickup time attributes), csrf_token. #}
+{% load i18n %}
+<article class="app-card p-3">
+    <header class="mb-2">
+        <h2 class="h5 mb-1">{{ rental.item.name }}</h2>
+        <p class="text-body-secondary mb-0">{{ rental.item.unique_number }}</p>
+    </header>
+    <p class="mb-1">{{ rental.member.name }} <span class="text-body-secondary">({{ rental.member.user_id }})</span></p>
+    {% if rental.approved_at and rental.approving_manager %}
+        <p class="mb-1">{% blocktranslate with date=rental.approved_at|date:"Y-m-d H:i" manager=rental.approving_manager.name %}Approved {{ date }} by {{ manager }}{% endblocktranslate %}</p>
+    {% endif %}
+    {% if rental.pickup_expires_at %}
+        <p class="mb-1">{% blocktranslate with deadline=rental.pickup_expires_at|date:"Y-m-d H:i" %}Pickup deadline {{ deadline }}{% endblocktranslate %}</p>
+        {% if rental.pickup_overdue %}
+            <p class="mb-0 text-danger">{% translate "Pickup window ended. The approval will expire automatically." %}</p>
+        {% else %}
+            <p class="mb-0{% if rental.pickup_soon %} text-danger{% endif %}">{% blocktranslate with h=rental.pickup_hours_left m=rental.pickup_minutes_left %}{{ h }} h {{ m }} min left{% endblocktranslate %}</p>
+        {% endif %}
+    {% else %}
+        <p class="mb-0 text-danger">{% translate "The pickup deadline is missing. Review the approval before recording handover." %}</p>
+    {% endif %}
+
+    {% url 'rentals:revoke' rental.pk as action_url %}
+    {% translate "Revoke approval" as confirm_label %}
+    {% translate "Revoke approval?" as modal_title %}
+    {% translate "The item will become available again and the member will be notified." as modal_message %}
+    {% translate "Keep approval" as cancel_label %}
+    {% translate "Reason (optional, shown to the member)" as reason_label %}
+    {% with rental_id=rental.pk|stringformat:"s" %}
+        {% with modal_id="revoke-rental-"|add:rental_id %}
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <a class="btn btn-primary" href="{% url 'rentals:handover' rental.pk %}">{% translate "Record handover" %}</a>
+                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#{{ modal_id }}">{{ confirm_label }}</button>
+            </div>
+            {% include "rentals/includes/reason_modal.html" with modal_id=modal_id modal_title=modal_title modal_message=modal_message action_url=action_url reason_label=reason_label reason_required=False confirm_label=confirm_label cancel_label=cancel_label danger=True %}
+        {% endwith %}
+    {% endwith %}
+</article>

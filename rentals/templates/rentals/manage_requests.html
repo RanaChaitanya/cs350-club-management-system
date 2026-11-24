@@ -4,4 +4,28 @@
 
 {% block content %}
     <h1 class="page-title mb-4">Request Management</h1>
+
+    {% load i18n %}
+    <nav class="nav nav-tabs mb-3" aria-label="{% translate 'Request management' %}">
+        <a class="nav-link{% if tab == 'pending' %} active{% endif %}" href="?tab=pending"{% if tab == 'pending' %} aria-current="page"{% endif %}>{% blocktranslate %}Pending requests ({{ pending_count }}){% endblocktranslate %}</a>
+        <a class="nav-link{% if tab == 'awaiting' %} active{% endif %}" href="?tab=awaiting"{% if tab == 'awaiting' %} aria-current="page"{% endif %}>{% blocktranslate %}Awaiting handover ({{ awaiting_count }}){% endblocktranslate %}</a>
+    </nav>
+
+    {% if tab == "pending" %}
+        <div class="d-grid gap-3">
+            {% for group in pending_groups %}
+                {% include "rentals/includes/pending_group.html" with group=group %}
+            {% empty %}
+                <p>{% translate "No pending requests." %}</p>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="d-grid gap-3">
+            {% for rental in awaiting_rentals %}
+                {% include "rentals/includes/awaiting_row.html" with rental=rental %}
+            {% empty %}
+                <p>{% translate "No approved rentals are waiting for handover." %}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
 {% endblock %}

@@ -1,0 +1,56 @@
+{# Parameters: group (item and ordered requests), csrf_token. #}
+{% load i18n %}
+{% with item=group.item %}
+    <article class="app-card p-3">
+        <header class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+            <div>
+                <h2 class="h5 mb-1">{{ item.name }}</h2>
+                <p class="text-body-secondary mb-1">{{ item.unique_number }}</p>
+                <a href="{% url 'items:detail' item.pk %}">{% translate "View item" %}</a>
+            </div>
+            {% include "components/status_badge.html" with status=item.status only %}
+        </header>
+
+        {% translate "Approve request" as approve_label %}
+        {% translate "Approve request?" as approve_title %}
+        {% translate "The other requests for this item will be rejected automatically." as approve_message %}
+        {% translate "Reject request" as reject_label %}
+        {% translate "Reject request?" as reject_title %}
+        {% translate "The member will be notified of the rejection." as reject_message %}
+        {% translate "Keep request" as keep_label %}
+        {% translate "Reason (shown to the member)" as reason_label %}
+        {% for rental in group.requests %}
+            {% url 'rentals:approve' rental.pk as approve_url %}
+            {% url 'rentals:reject' rental.pk as reject_url %}
+            {% with rental_id=rental.pk|stringformat:"s" %}
+                {% with approve_id="approve-rental-"|add:rental_id reject_id="reject-rental-"|add:rental_id %}
+                    <div class="border-top mt-3 pt-3">
+                        <h3 class="h6 mb-1">#{{ rental.queue_position }} {{ rental.member.name }} <span class="text-body-secondary">({{ rental.member.user_id }})</span></h3>
+                        <p class="mb-1">{% blocktranslate with date=rental.requested_at|date:"Y-m-d H:i" %}Requested {{ date }}{% endblocktranslate %}</p>
+                        {% if rental.purpose_note %}
+                            <p class="mb-1 text-break">{{ rental.purpose_note }}</p>
+                        {% endif %}
+                        <div class="d-flex flex-wrap align-items-start gap-2 mt-2">
+                            {% if rental.approve_blocked_reason %}
+                                <div>
+                                    <button type="button" class="btn btn-primary" disabled>{% translate "Approve" %}</button>
+                                    <small class="d-block text-danger mt-1">{{ rental.approve_blocked_reason }}</small>
+                                </div>
+                            {% elif group.requests|length > 1 %}
+                                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#{{ approve_id }}">{% translate "Approve" %}</button>
+                                {% include "components/confirm_modal.html" with modal_id=approve_id modal_title=approve_title modal_message=approve_message action_url=approve_url confirm_label=approve_label danger=False %}
+                            {% else %}
+                                <form method="post" action="{{ approve_url }}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-primary">{% translate "Approve" %}</button>
+                                </form>
+                            {% endif %}
+                            <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#{{ reject_id }}">{% translate "Reject" %}</button>
+                            {% include "rentals/includes/reason_modal.html" with modal_id=reject_id modal_title=reject_title modal_message=reject_message action_url=reject_url reason_label=reason_label reason_required=True confirm_label=reject_label cancel_label=keep_label danger=True %}
+                        </div>
+                    </div>
+                {% endwith %}
+            {% endwith %}
+        {% endfor %}
+    </article>
+{% endwith %}

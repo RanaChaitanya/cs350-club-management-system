@@ -1,0 +1,26 @@
+{# Parameters: modal_id, modal_title, modal_message, action_url, reason_label, reason_required, confirm_label, cancel_label, danger. #}
+{% load i18n %}
+{% translate "Confirm" as default_confirm_label %}
+{% translate "Cancel" as default_cancel_label %}
+<div class="modal fade" id="{{ modal_id }}" tabindex="-1" aria-labelledby="{{ modal_id }}-title" aria-describedby="{{ modal_id }}-description" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="{{ modal_id }}-title">{{ modal_title }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+            </div>
+            <form method="post" action="{{ action_url }}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p id="{{ modal_id }}-description">{{ modal_message }}</p>
+                    <label class="form-label" for="{{ modal_id }}-reason">{{ reason_label }}</label>
+                    <textarea id="{{ modal_id }}-reason" name="reason" maxlength="500" class="form-control"{% if reason_required %} required{% endif %}></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ cancel_label|default:default_cancel_label }}</button>
+                    <button type="submit" class="btn {% if danger %}btn-danger{% else %}btn-primary{% endif %}">{{ confirm_label|default:default_confirm_label }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
