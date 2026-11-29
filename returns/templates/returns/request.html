@@ -1,7 +1,83 @@
 {% extends "base.html" %}
 
-{% block title %}Return Requests | Club Equipment{% endblock %}
+{% block title %}Return Request | Club Equipment{% endblock %}
 
 {% block content %}
-    <h1 class="page-title mb-4">Return Requests</h1>
+<h1 class="page-title mb-4">Return Request</h1>
+
+<div class="app-card p-3 p-md-4">
+
+    <div class="mb-3">
+        <h2 class="h5 fw-semibold">{{ rental.item.name }}</h2>
+
+        <div class="text-secondary small mb-2">
+            {{ rental.item.unique_number }}
+        </div>
+
+        {% if rental.due_at %}
+            <div class="small mb-2">
+                Due: {{ rental.due_at|date:"M j, Y, H:i" }}
+            </div>
+        {% endif %}
+
+        {% include "components/status_badge.html" with status=rental.status %}
+    </div>
+
+    <hr>
+
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.version }}
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        {% if form.version.errors %}
+            <div class="alert alert-danger" role="alert">
+                {{ form.version.errors }}
+            </div>
+        {% endif %}
+
+        <div class="mb-4">
+            <label class="form-label fw-semibold" for="{{ form.condition_note.id_for_label }}">
+                Condition Note
+                <span class="text-secondary fw-normal"> (optional) </span>
+            </label>
+
+            {{ form.condition_note }}
+
+            {% for error in form.condition_note.errors %}
+                <div class="text-danger small mt-1">
+                    {{ error }}
+                </div>
+            {% endfor %}
+        </div>
+
+        <div class="mb-4">
+            {% include "components/photo_input.html" with photo_id="return-photos" min_photos=0 %}
+
+            {% for error in form.photos.errors %}
+                <div class="text-danger small mt-1">
+                    {{ error }}
+                </div>
+            {% endfor %}
+        </div>
+
+        <hr>
+
+        <div class="d-flex flex-wrap justify-content-end gap-2">
+            <a href="{% url 'rentals:my_rentals' %}" class="btn btn-outline-secondary">
+                Cancel
+            </a>
+
+            <button type="submit" class="btn btn-primary">
+                Confirm Return Request
+            </button>
+        </div>
+    </form>
+
+</div>
 {% endblock %}
