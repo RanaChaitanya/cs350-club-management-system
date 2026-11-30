@@ -76,7 +76,13 @@ def test_request_counts_active_rentals_only(member, item, make_item):
         RentalStatus.RETURNED,
         RentalStatus.LOST,
     ):
-        Rental.objects.create(member=member, item=item, status=status)
+        Rental.objects.create(member=member, item=item, status=status,
+            lost_settled_at=(
+                timezone.now()
+                if status == RentalStatus.LOST
+                else None
+            ),
+        )
     Rental.objects.create(
         member=member,
         item=make_item(status=ItemStatus.AWAITING_HANDOVER),

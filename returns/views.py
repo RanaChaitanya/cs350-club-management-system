@@ -6,12 +6,13 @@ from django.views import View
 from django.views.generic import TemplateView
 from django.utils import timezone
 from rentals.services import days_late
+from django.db.models import Prefetch
 
-from core.models import ItemStatus, Rental, RentalStatus, PhotoKind
+from core.models import ItemStatus, Rental, RentalStatus, PhotoKind, Warning
 from core.permissions import ManagerRequiredMixin
 
 from . import services
-from .forms import CancelReturnRequestForm, ReturnRequestForm, CheckInForm, RejectReturnForm
+from .forms import CancelReturnRequestForm, ReturnRequestForm, CheckInForm, RejectReturnForm, WarningForm, MarkLostForm, LostSettlementForm
 
 class ReturnRequestView(LoginRequiredMixin, View):
     template_name = "returns/request.html"
@@ -135,6 +136,39 @@ class CheckInView(ManagerRequiredMixin, TemplateView):
 class OverdueView(ManagerRequiredMixin, TemplateView):
     template_name = "returns/overdue.html"
     extra_context = {"active_nav": "manage"}
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        now = timezone.now()
+
+        warning_prefetch = Prefetch(
+            "warnings",
+            queryset=Warning.objects.select_related("issued_by").order_by("-issued_at", "-pk"),
+        )
+
+        overdue = list(
+            services.get_overdue_rentals(now=now)
+            .prefetch_related(warning_prefetch)
+        )
+
+        for rental in overdue:
+            rental.days_overdue = services.overdue_days(rental, now=now,)
+
+            rental.long_term = services.is_long_term_overdue(rental, now=now,)
+
+        lost = list(
+            services.get_unsettled_lost_rentals()
+            .prefetch_related(warning_prefetch)
+        )
+
+        context["overdue_rentals"] = overdue
+        context["lost_rentals"] = lost
+        context["overdue_count"] = len(overdue)
+        context["long_term_count"] = sum(rental.long_term for rental in overdue)
+        context["lost_count"] = len(lost)
+
+        return context
+
 
 class RentalHistoryView(ManagerRequiredMixin, TemplateView):
     template_name = "returns/history.html"
@@ -267,4 +301,135 @@ class RejectReturnRequestView(ManagerRequiredMixin, View):
             else:
                 messages.success(request,"Return request rejected successfully.",)
                 return redirect("returns:check_in")
+        return self.render_form(request, rental, form)
+
+
+class OverdueActionView(ManagerRequiredMixin, View):
+    template_name = "returns/overdue_action.html"
+    action = None
+
+    configurations = {
+        "warning": {
+            "form": WarningForm,
+            "title": "Record Warning",
+            "button": "Record Warning",
+            "confirmation": "Save this warning record?",
+            "danger": False,
+        },
+        "lost": {
+            "form": MarkLostForm,
+            "title": "Mark Item Lost",
+            "button": "Mark Lost",
+            "confirmation": (
+                "The rental will be closed as Lost and the item will become Unavailable. The member will remain restricted."
+            ),
+            "danger": True,
+        },
+        "settlement": {
+            "form": LostSettlementForm,
+            "title": "Settle Lost Rental",
+            "button": "Lift Restriction",
+            "confirmation": (
+                "This will lift the restriction caused by this lost rental. Other restrictions will remain active."
+            ),
+            "danger": False,
+        },
+    }
+
+    def get_rental(self, pk):
+        return get_object_or_404(
+            Rental.objects.select_related("item", "member",),
+            pk=pk,
+        )
+
+    def blocked_reason(self, rental):
+        if self.action == "settlement":
+            if rental.status != RentalStatus.LOST:
+                return "This rental is not Lost."
+
+            if rental.lost_settled_at is not None:
+                return "This rental has already been settled."
+
+            return None
+
+        if services.overdue_days(rental) == 0:
+            return "This rental is not overdue."
+
+        if rental.item.status != ItemStatus.ON_LOAN:
+            return "This item is not currently On Loan."
+
+        if (self.action == "lost" and not services.is_long_term_overdue(rental)):
+            return (
+                "This rental must be at least seven days overdue."
+            )
+
+        return None
+
+    def render_form(self, request, rental, form):
+        config = self.configurations[self.action]
+
+        return render(
+            request,
+            self.template_name,
+            {
+                "rental": rental,
+                "form": form,
+                "page_title": config["title"],
+                "button_label": config["button"],
+                "confirmation": config["confirmation"],
+                "danger": config["danger"],
+                "action": self.action,
+                "days_overdue": services.overdue_days(rental),
+                "active_nav": "manage",
+            },
+        )
+
+    def get(self, request, pk):
+        rental = self.get_rental(pk)
+
+        blocked = self.blocked_reason(rental)
+
+        if blocked:
+            messages.error(request, blocked)
+            return redirect("returns:overdue")
+
+        form_class = self.configurations[self.action]["form"]
+
+        form = form_class(
+            initial={"version": rental.version}
+        )
+
+        return self.render_form(request, rental, form)
+
+    def post(self, request, pk):
+        rental = self.get_rental(pk)
+        form_class = self.configurations[self.action]["form"]
+        form = form_class(request.POST)
+
+        if form.is_valid():
+            data = form.cleaned_data
+
+            arguments = {
+                "rental_id": rental.pk,
+                "manager": request.user,
+                "expected_version": data["version"],
+            }
+
+            try:
+                if self.action == "warning":
+                    services.record_warning(**arguments, channel=data["channel"], note=data["note"],)
+                    success = "Warning recorded successfully."
+                elif self.action == "lost":
+                    services.mark_lost(**arguments, reason=data["reason"],)
+                    success = "Item marked lost successfully."
+                else:
+                    services.settle_lost_rental(**arguments, note=data["note"],)
+                    success = ("Lost rental settled successfully. Its restriction has been lifted.")
+            except services.ReturnActionError as error:
+                form.add_error(None, str(error))
+                rental.refresh_from_db()
+            else:
+                messages.success(request, success)
+                return redirect("returns:overdue")
+
         return self.render_form(request, rental, form)

@@ -20,6 +20,8 @@ from core.models import (
     CheckInResult,
     ChecklistStage,
     RentalChecklistResult,
+    Warning,
+    WarningChannel,
 )
 from core.photos import atomic_with_files, validate_photos
 from rentals.integrations import (
@@ -37,6 +39,7 @@ KST = ZoneInfo("Asia/Seoul")
 DUE_SOON_NOTIFICATION = "due_soon"
 OVERDUE_NOTIFICATION = "overdue"
 OVERDUE_REMINDER_NOTIFICATION = "overdue_reminder"
+LONG_TERM_OVERDUE_DAYS = 7
 
 class ReturnActionError(Exception):
     pass
@@ -63,17 +66,14 @@ def _check_owner(rental, member, actor):
 def _check_version(rental, expected_version):
     if rental.version != expected_version:
         raise ReturnActionError(
-            f"This rental has changed. Its current status is "
-            f"{rental.status}. Refresh My Rentals and try again."
+            f"This rental has changed. Its current status is {rental.status}. Refresh My Rentals and try again."
         )
 
 
 def _check_status(item, rental, rental_status, item_status):
     if rental.status != rental_status or item.status != item_status:
         raise ReturnActionError(
-            f"This action is no longer available. "
-            f"Rental status: {rental.status}. "
-            f"Item status: {item.status}."
+            f"This action is no longer available. Rental status: {rental.status}. Item status: {item.status}."
         )
 
 
@@ -195,8 +195,7 @@ def request_return(
 
     except IntegrityError as error:
         raise ReturnActionError(
-            "The return request could not be saved. "
-            "Refresh My Rentals and try again."
+            "The return request could not be saved. Refresh My Rentals and try again."
         ) from error
 
 
@@ -280,16 +279,14 @@ def _expire_return_request(rental_id, *, now):
         notify(
             member,
             "return_request_expired",
-            f"Your return request for {item.name} has expired. "
-            "Please request its return again.",
+            f"Your return request for {item.name} has expired. Please request its return again.",
             rental=rental,
             item=item,
         )
 
         notify_managers(
             "return_request_expired",
-            f"The return request for {item.name} "
-            f"from {member.name} has expired.",
+            f"The return request for {item.name} from {member.name} has expired.",
             rental=rental,
             item=item,
         )
@@ -359,8 +356,7 @@ def check_in_blocked_reason(rental, *, now=None):
 
     else:
         return (
-            f"This rental cannot be checked in. "
-            f"Current status: {rental.status}."
+            f"This rental cannot be checked in. Current status: {rental.status}."
         )
 
     if rental.due_at is None or rental.handed_over_at is None:
@@ -424,8 +420,7 @@ def record_check_in(
 
             if set(checklist) != {part.pk for part in parts}:
                 raise ReturnActionError(
-                    "The parts checklist has changed. "
-                    "Refresh the page and try again."
+                    "The parts checklist has changed. Refresh the page and try again."
                 )
 
             if result == CheckInResult.OK and any(
@@ -526,8 +521,7 @@ def record_check_in(
             notify(
                 member,
                 "check_in_completed",
-                f"Check-in for {item.name} is complete. "
-                f"Result: {result}. {timing}.",
+                f"Check-in for {item.name} is complete. Result: {result}. {timing}.",
                 rental=rental,
                 item=item,
             )
@@ -541,8 +535,7 @@ def record_check_in(
 
     except IntegrityError as error:
         raise ReturnActionError(
-            "Check-in could not be saved. "
-            "Refresh the page and try again."
+            "Check-in could not be saved. Refresh the page and try again."
         ) from error
 
 
@@ -574,8 +567,7 @@ def reject_return_request(*, rental_id, manager, expected_version, reason,):
         notify(
             member,
             "return_request_rejected",
-            f"Your return request for {item.name} was rejected. "
-            f"Reason: {reason}",
+            f"Your return request for {item.name} was rejected. Reason: {reason}",
             rental=rental,
             item=item,
         )
@@ -599,23 +591,25 @@ def get_overdue_rentals(*, now=None):
 def restriction_reason(member: Member, *, now: datetime | None = None,) -> str | None:
     overdue = list(get_overdue_rentals(now=now).filter(member=member))
 
-    if not overdue:
-        return None
-    rental = overdue[0]
+    lost = list(get_unsettled_lost_rentals().filter(member=member))
 
-    due_at = rental.due_at.astimezone(KST).strftime("%Y-%m-%d %H:%M")
-    reason = (
-        f"Renting is restricted because {rental.item.name} "
-        f"({rental.item.unique_number}) was due on {due_at}. "
-        "Request its return to lift the restriction for this rental."
-    )
-    if len(overdue) > 1:
-        reason += (
-            f" You have {len(overdue)} overdue rentals in total. "
-            "All overdue rentals must be addressed before "
-            "you can request new equipment."
+    if not overdue and not lost:
+        return None
+
+    reasons = []
+
+    for rental in overdue:
+        due_at = rental.due_at.astimezone(KST).strftime("%Y-%m-%d %H:%M")
+        reasons.append(
+            f"{rental.item.name} ({rental.item.unique_number}) was due on {due_at}. Request its return to lift this restriction."
         )
-    return reason
+
+    for rental in lost:
+        reasons.append(
+            f"{rental.item.name} ({rental.item.unique_number}) is lost and unsettled. Contact a manager to settle this rental."
+        )
+
+    return ("Renting is restricted because " + " ".join(reasons))
 
 
 def _process_rental_notifications(rental_id, *, now):
@@ -639,8 +633,7 @@ def _process_rental_notifications(rental_id, *, now):
                 notify(
                     member,
                     OVERDUE_NOTIFICATION,
-                    f"Your rental of {item.name} is overdue. "
-                    "Request its return to lift the rental restriction.",
+                    f"Your rental of {item.name} is overdue. Request its return to lift the rental restriction.",
                     rental=rental,
                     item=item,
                 )
@@ -669,9 +662,7 @@ def _process_rental_notifications(rental_id, *, now):
             notify(
                 member,
                 OVERDUE_REMINDER_NOTIFICATION,
-                f"Your rental of {item.name} is "
-                f"{late_days} day(s) overdue. "
-                "Please request its return.",
+                f"Your rental of {item.name} is {late_days} day(s) overdue. Please request its return.",
                 rental=rental,
                 item=item,
             )
@@ -685,8 +676,7 @@ def _process_rental_notifications(rental_id, *, now):
             notify(
                 member,
                 DUE_SOON_NOTIFICATION,
-                f"Your rental of {item.name} is due tomorrow "
-                f"({due_date:%Y-%m-%d}).",
+                f"Your rental of {item.name} is due tomorrow ({due_date:%Y-%m-%d}).",
                 rental=rental,
                 item=item,
             )
@@ -718,3 +708,142 @@ def process_overdue_notifications(*, now=None):
             logger.exception("Could not process notifications for rental %s.", rental_id,)
 
     return processed
+
+
+def overdue_days(rental, *, now=None):
+    now = timezone.now() if now is None else now
+    if (rental.status != RentalStatus.ON_LOAN or rental.due_at is None):
+        return 0
+
+    return days_late(rental.due_at, requested_at=now,)
+
+
+def is_long_term_overdue(rental, *, now=None):
+    return (overdue_days(rental, now=now) >= LONG_TERM_OVERDUE_DAYS)
+
+
+def get_unsettled_lost_rentals():
+    return (Rental.objects.filter(status=RentalStatus.LOST, lost_settled_at__isnull=True,)
+        .select_related("item", "member")
+        .order_by("due_at", "pk")
+    )
+
+
+def record_warning(*, rental_id, manager, expected_version, channel, note="",):
+    _check_manager(manager)
+    note = note.strip()
+
+    if channel not in WarningChannel.values:
+        raise ReturnActionError("Invalid warning method.")
+
+    if len(note) > 500:
+        raise ReturnActionError("The warning note cannot exceed 500 characters.")
+
+    with transaction.atomic():
+        item, rental, member = _lock_rental(rental_id)
+        _check_manager(manager)
+        _check_version(rental, expected_version)
+        _check_status(item, rental, RentalStatus.ON_LOAN, ItemStatus.ON_LOAN,)
+
+        if overdue_days(rental) == 0:
+            raise ReturnActionError("Warnings can only be recorded for overdue rentals.")
+
+        warning = Warning.objects.create(
+            rental=rental,
+            recipient=member,
+            issued_by=manager,
+            channel=channel,
+            note=note or None,
+        )
+        rental.version += 1
+        rental.save(update_fields=["version"])
+        return warning
+
+
+def mark_lost(*, rental_id, manager, expected_version, reason, now=None,):
+    _check_manager(manager)
+    reason = reason.strip()
+
+    if not reason:
+        raise ReturnActionError("A reason is required to mark an item as lost.")
+
+    if len(reason) > 500:
+        raise ReturnActionError("The reason cannot exceed 500 characters.")
+
+    with transaction.atomic():
+        item, rental, member = _lock_rental(rental_id)
+
+        _check_manager(manager)
+        _check_version(rental, expected_version)
+        _check_status(item, rental, RentalStatus.ON_LOAN, ItemStatus.ON_LOAN,)
+
+        now = timezone.now() if now is None else now
+
+        if not is_long_term_overdue(rental, now=now):
+            raise ReturnActionError(
+                "An item can only be marked lost when its rental is at least seven days overdue."
+            )
+
+        if rental.return_requested_at is not None:
+            raise ReturnActionError(
+                "This rental has an existing return request."
+            )
+
+        item.unavailable_reason = f"Lost: {reason}"
+
+        _change_status(
+            rental,
+            RentalStatus.LOST,
+            changed_by=manager,
+            reason=f"Item marked lost: {reason}",
+        )
+
+        _change_status(
+            item,
+            ItemStatus.UNAVAILABLE,
+            changed_by=manager,
+            reason=f"Item marked lost: {reason}",
+            update_fields=("unavailable_reason",),
+        )
+
+        return rental
+
+
+def settle_lost_rental(*, rental_id: int, manager: Member, expected_version: int, note: str, now: datetime | None = None,) -> Rental:
+    _check_manager(manager)
+
+    note = note.strip()
+
+    if not note:
+        raise ReturnActionError("A settlement note is required.")
+
+    if len(note) > 500:
+        raise ReturnActionError("The settlement note cannot exceed 500 characters.")
+
+    with transaction.atomic():
+        item, rental, member = _lock_rental(rental_id)
+        _check_manager(manager)
+
+        if rental.status != RentalStatus.LOST:
+            raise ReturnActionError("Only Lost rentals can be settled.")
+
+        if rental.lost_settled_at is not None:
+            if (rental.lost_settled_by_id == manager.pk and rental.lost_settlement_note == note and expected_version == rental.version - 1):
+                return rental
+
+            raise ReturnActionError("This lost rental has already been settled.")
+
+        _check_version(rental, expected_version)
+        rental.lost_settled_at = (timezone.now() if now is None else now)
+        rental.lost_settled_by = manager
+        rental.lost_settlement_note = note
+        rental.version += 1
+
+        rental.save(update_fields=[
+            "lost_settled_at",
+            "lost_settled_by",
+            "lost_settlement_note",
+            "version",
+        ])
+
+        return rental

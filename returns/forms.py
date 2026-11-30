@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from core.models import CheckInResult
 
 from core.photos import PhotosField
-
+from core.models import WarningChannel
 
 class ReturnRequestForm(forms.Form):
     condition_note = forms.CharField(
@@ -112,3 +112,51 @@ class RejectReturnForm(forms.Form):
         }),
     )
     version = forms.IntegerField( min_value=1, widget=forms.HiddenInput,)
+
+class WarningForm(forms.Form):
+    channel = forms.ChoiceField(
+        label="Warning Method",
+        choices=WarningChannel.choices,
+        widget=forms.Select(attrs={
+            "class": "form-select",
+        }),
+    )
+    note = forms.CharField(
+        label="Warning Note",
+        required=False,
+        max_length=500,
+        strip=True,
+        widget=forms.Textarea(attrs={
+            "class": "form-control",
+            "rows": 3,
+        }),
+    )
+    version = forms.IntegerField(min_value=1, widget=forms.HiddenInput,)
+
+
+class MarkLostForm(forms.Form):
+    reason = forms.CharField(
+        label="Reason",
+        required=True,
+        max_length=500,
+        strip=True,
+        widget=forms.Textarea(attrs={
+            "class": "form-control",
+            "rows": 3,
+        }),
+    )
+    version = forms.IntegerField(min_value=1, widget=forms.HiddenInput,)
+
+
+class LostSettlementForm(forms.Form):
+    note = forms.CharField(
+        label="Settlement Note",
+        required=True,
+        max_length=500,
+        strip=True,
+        widget=forms.Textarea(attrs={
+            "class": "form-control",
+            "rows": 3,
+        }),
+    )
+    version = forms.IntegerField(min_value=1, widget=forms.HiddenInput,)

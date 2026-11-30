@@ -39,4 +39,19 @@ urlpatterns = [
         views.RejectReturnRequestView.as_view(),
         name="reject_request",
     ),
+    path(
+        "<int:pk>/warning/",
+        views.OverdueActionView.as_view(action="warning"),
+        name="record_warning",
+    ),
+    path(
+        "<int:pk>/mark-lost/",
+        views.OverdueActionView.as_view(action="lost"),
+        name="mark_lost",
+    ),
+    path(
+        "<int:pk>/settle/",
+        views.OverdueActionView.as_view(action="settlement"),
+        name="settle_lost",
+    ),
 ]

@@ -3,5 +3,242 @@
 {% block title %}Overdue Rentals | Club Equipment{% endblock %}
 
 {% block content %}
-    <h1 class="page-title mb-4">Overdue Rentals</h1>
+<h1 class="page-title mb-4">Overdue Rentals</h1>
+
+<div class="row g-2 mb-4">
+
+    <div class="col-4">
+        <div class="app-card p-3 h-100">
+            <div class="fs-3 fw-semibold">
+                {{ overdue_count }}
+            </div>
+            <div class="small text-secondary">
+                Overdue
+            </div>
+        </div>
+    </div>
+
+    <div class="col-4">
+        <div class="app-card p-3 h-100">
+            <div class="fs-3 fw-semibold text-danger">
+                {{ long_term_count }}
+            </div>
+            <div class="small text-secondary">
+                Long-term
+            </div>
+        </div>
+    </div>
+
+    <div class="col-4">
+        <div class="app-card p-3 h-100">
+            <div class="fs-3 fw-semibold">
+                {{ lost_count }}
+            </div>
+            <div class="small text-secondary">
+                Unsettled Lost
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<section class="mb-4">
+
+    <h2 class="h5 mb-3">Overdue Rentals</h2>
+
+    {% for rental in overdue_rentals %}
+
+        <article class="app-card p-3 mb-3 {% if rental.long_term %} border border-danger {% endif %}">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <h3 class="h5 mb-1">
+                        {{ rental.item.name }}
+                    </h3>
+
+                    <div class="text-secondary small">
+                        {{ rental.item.unique_number }}
+                    </div>
+                </div>
+
+                <span class="badge text-bg-danger">
+                    {{ rental.days_overdue }}
+                    day{{ rental.days_overdue|pluralize }} overdue
+                </span>
+
+            </div>
+
+            <p class="mb-1">
+                <strong>Member:</strong>
+                {{ rental.member.name }}
+                ({{ rental.member.user_id }})
+            </p>
+
+            <p class="mb-1">
+                <strong>Contact:</strong>
+                {% if rental.member.contact_number %}
+                    <a href="tel:{{ rental.member.contact_number }}">
+                        {{ rental.member.contact_number }}
+                    </a>
+                {% else %}
+                    Not provided
+                {% endif %}
+            </p>
+
+            <p class="mb-2">
+                <strong>Due:</strong>
+                {{ rental.due_at|date:"Y-m-d H:i" }}
+            </p>
+
+            {% if rental.long_term %}
+                <p class="small text-danger fw-semibold">
+                    Long-term overdue
+                </p>
+            {% endif %}
+
+            {% with warnings=rental.warnings.all %}
+
+                <details class="mb-3">
+
+                    <summary class="fw-medium">
+                        Warnings ({{ warnings|length }})
+                    </summary>
+
+                    <div class="mt-2">
+
+                        {% for warning in warnings %}
+
+                            <div class="border-top py-2 small">
+
+                                <div class="fw-semibold">
+                                    {{ warning.channel }}
+                                </div>
+
+                                <div class="text-secondary">
+                                    {{ warning.issued_at|date:"Y-m-d H:i" }}
+                                    · {{ warning.issued_by.name }}
+                                </div>
+
+                                {% if warning.note %}
+                                    <div class="mt-1 text-break">
+                                        {{ warning.note }}
+                                    </div>
+                                {% endif %}
+
+                            </div>
+
+                        {% empty %}
+
+                            <p class="small text-secondary mb-0">
+                                No warnings recorded.
+                            </p>
+
+                        {% endfor %}
+
+                    </div>
+
+                </details>
+
+            {% endwith %}
+
+            <div class="d-flex flex-wrap gap-2">
+
+                <a href="{% url 'returns:record_warning' rental.pk %}" class="btn btn-primary">
+                    Record Warning
+                </a>
+
+                {% if rental.long_term %}
+
+                    <a href="{% url 'returns:mark_lost' rental.pk %}" class="btn btn-outline-danger">
+                        Mark Lost
+                    </a>
+
+                {% endif %}
+
+            </div>
+
+        </article>
+
+    {% empty %}
+
+        <div class="app-card p-3 text-secondary">
+            No overdue rentals.
+        </div>
+
+    {% endfor %}
+
+</section>
+
+<section>
+
+    <h2 class="h5 mb-3">
+        Unsettled Lost Rentals
+    </h2>
+
+    {% for rental in lost_rentals %}
+
+        <article class="app-card p-3 mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <h3 class="h5 mb-1">
+                        {{ rental.item.name }}
+                    </h3>
+
+                    <div class="text-secondary small">
+                        {{ rental.item.unique_number }}
+                    </div>
+                </div>
+
+                <span class="badge text-bg-danger">
+                    Lost
+                </span>
+            </div>
+
+            <p class="mb-1">
+                <strong>Member:</strong>
+                {{ rental.member.name }}
+                ({{ rental.member.user_id }})
+            </p>
+
+            <p class="mb-1">
+                <strong>Contact:</strong>
+                {% if rental.member.contact_number %}
+                    <a href="tel:{{ rental.member.contact_number }}">
+                        {{ rental.member.contact_number }}
+                    </a>
+                {% else %}
+                    Not provided
+                {% endif %}
+            </p>
+
+            <p class="mb-1">
+                <strong>Due:</strong>
+                {{ rental.due_at|date:"Y-m-d H:i" }}
+            </p>
+
+            {% if rental.item.unavailable_reason %}
+                <p class="mb-2 text-break">
+                    {{ rental.item.unavailable_reason }}
+                </p>
+            {% endif %}
+
+            <p class="small text-danger fw-semibold">
+                Rental restriction active
+            </p>
+
+            <a href="{% url 'returns:settle_lost' rental.pk %}" class="btn btn-primary">
+                Lift Restriction
+            </a>
+
+        </article>
+
+    {% empty %}
+
+        <div class="app-card p-3 text-secondary">
+            No unsettled lost rentals.
+        </div>
+
+    {% endfor %}
+
+</section>
+
 {% endblock %}
