@@ -1,0 +1,188 @@
+{% if rental.return_requested_at or rental.checked_in_at or rental.lost_settled_at %}
+
+    <dl class="row mt-3 mb-0">
+
+        {% if rental.return_requested_at %}
+
+            <dt class="col-sm-4">
+                Return requested at
+            </dt>
+
+            <dd class="col-sm-8">
+                {{ rental.return_requested_at|date:"Y-m-d H:i" }}
+                {% if rental.is_direct_return %}
+                    (direct return)
+                {% endif %}
+            </dd>
+
+        {% endif %}
+
+        {% if rental.checked_in_at %}
+
+            <dt class="col-sm-4">
+                Checked in at
+            </dt>
+
+            <dd class="col-sm-8">
+                {{ rental.checked_in_at|date:"Y-m-d H:i" }}
+            </dd>
+
+            <dt class="col-sm-4">
+                Check-in result
+            </dt>
+
+            <dd class="col-sm-8">
+                {{ rental.check_in_result|default:"Not recorded" }}
+            </dd>
+
+            {% if rental.check_in_note %}
+
+                <dt class="col-sm-4">
+                    Check-in note
+                </dt>
+
+                <dd class="col-sm-8 text-break">
+                    {{ rental.check_in_note }}
+                </dd>
+
+            {% endif %}
+
+            {% if rental.final_days_late != None %}
+
+                <dt class="col-sm-4">
+                    Return timing
+                </dt>
+
+                <dd class="col-sm-8">
+                    {% if rental.final_days_late %}
+                        <span class="text-danger">
+                            {{ rental.final_days_late }} day{{ rental.final_days_late|pluralize }} late
+                        </span>
+                    {% else %}
+                        On time
+                    {% endif %}
+                </dd>
+
+            {% endif %}
+
+        {% endif %}
+
+        {% if rental.lost_settled_at %}
+
+            <dt class="col-sm-4">
+                Lost rental settled at
+            </dt>
+
+            <dd class="col-sm-8">
+                {{ rental.lost_settled_at|date:"Y-m-d H:i" }}
+            </dd>
+
+        {% endif %}
+
+    </dl>
+
+{% endif %}
+
+{% if rental.checked_in_at or rental.check_in_photos %}
+
+    <h4 class="h6 mt-3 mb-2">
+        Check-in photos
+    </h4>
+
+    <div class="d-flex flex-wrap gap-2">
+
+        {% for photo in rental.check_in_photos %}
+
+            {% url 'rentals:photo' photo.pk as photo_url %}
+
+            <a href="{{ photo_url }}" target="_blank"rel="noopener">
+
+                <img src="{{ photo_url }}"
+                    class="img-thumbnail object-fit-cover"
+                    width="96"
+                    height="96"
+                    loading="lazy"
+                    alt="Check-in photo {{ forloop.counter }}">
+
+            </a>
+
+        {% empty %}
+
+            <p class="small text-secondary mb-0">
+                No check-in photos available.
+            </p>
+
+        {% endfor %}
+
+    </div>
+
+{% endif %}
+
+<h4 class="h6 mt-3 mb-2">
+    Status history
+</h4>
+
+<ol class="list-unstyled mb-0">
+
+    {% for log in rental.history_logs %}
+
+        <li class="border-start ps-3 pb-2">
+
+            <div class="fw-medium">
+                {{ log.new_status }}
+            </div>
+
+            <div class="small text-secondary">
+                {{ log.changed_at|date:"Y-m-d H:i" }}
+            </div>
+
+            {% if log.reason %}
+
+                <div class="small text-break">
+                    {{ log.reason }}
+                </div>
+
+            {% endif %}
+
+        </li>
+
+    {% empty %}
+
+        <li class="small text-secondary">
+            No status changes recorded.
+        </li>
+
+    {% endfor %}
+
+</ol>
+
+{% if rental.history_warnings %}
+
+    <h4 class="h6 mt-3 mb-2">
+        Warnings
+    </h4>
+
+    <ul class="list-unstyled mb-0">
+
+        {% for warning in rental.history_warnings %}
+
+            <li class="border-top py-2 small">
+
+                <strong>{{ warning.channel }}</strong>
+                · {{ warning.issued_at|date:"Y-m-d H:i" }}
+
+                {% if warning.note %}
+
+                    <div class="text-break">
+                        {{ warning.note }}
+                    </div>
+
+                {% endif %}
+
+            </li>
+
+        {% endfor %}
+
+    </ul>
+
+{% endif %}

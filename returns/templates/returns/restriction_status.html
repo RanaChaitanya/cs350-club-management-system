@@ -1,0 +1,29 @@
+{% if rental_restriction_reason %}
+
+    <div class="alert alert-warning mb-3" role="alert" id="rental-restriction">
+
+        <div class="fw-semibold mb-1">
+            Rental restricted
+        </div>
+
+        <p class="mb-2 text-break">
+            {{ rental_restriction_reason }}
+        </p>
+
+        <a class="alert-link" href="{% url 'rentals:my_rentals' %}">
+            View My Rentals
+        </a>
+
+    </div>
+
+{% elif show_clear %}
+
+    <div class="app-card p-3 mb-3" id="rental-restriction">
+
+        <div class="fw-semibold text-success">
+            No rental restrictions
+        </div>
+
+    </div>
+
+{% endif %}
