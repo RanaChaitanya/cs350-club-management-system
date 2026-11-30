@@ -398,3 +398,53 @@ def test_overdue_job(rental, clock):
     assert notifications(
         rental, "overdue"
     ).filter(recipient=rental.member).exists()
+
+
+def test_expired_return_restricts_before_scheduler(rental, clock,):
+    clock(at(3))
+    submit_return(rental)
+    deadline = rental.return_expires_at
+    clock(deadline - timedelta(seconds=1))
+    assert services.restriction_reason(rental.member) is None
+    clock(deadline)
+    rental.refresh_from_db()
+
+    assert rental.status == RentalStatus.RETURN_REQUESTED
+    assert services.restriction_reason(rental.member) is not None
+    assert services.expire_return_requests() == 1
+    rental.refresh_from_db()
+    assert rental.status == RentalStatus.ON_LOAN
+    assert services.restriction_reason(rental.member) is not None
+
+
+def test_expired_return_blocks_new_rental(rental, clock,):
+    clock(at(3))
+    submit_return(rental)
+    clock(rental.return_expires_at)
+
+    item = Item.objects.create(
+        unique_number="EXPIRY-GAP-TEST",
+        name="Test Tripod",
+        type="Equipment",
+        status=ItemStatus.AVAILABLE,
+    )
+
+    with pytest.raises(RentalActionError,match="Renting is restricted",):
+        request_rental(member=rental.member, item_id=item.pk,)
+
+    assert not Rental.objects.filter(item=item).exists()
+    rental.refresh_from_db()
+    assert rental.status == RentalStatus.RETURN_REQUESTED
+
+
+def test_expired_return_not_restricted_before_due_date(make_rental, clock,):
+    rental = make_rental(due_at=at(10, 23, 59, 59),)
+    clock(at(3))
+    submit_return(rental)
+    clock(rental.return_expires_at)
+
+    assert services.restriction_reason(rental.member) is None
+    assert services.expire_return_requests() == 1
+    rental.refresh_from_db()
+    assert rental.status == RentalStatus.ON_LOAN
+    assert services.restriction_reason(rental.member) is None

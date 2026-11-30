@@ -589,7 +589,20 @@ def get_overdue_rentals(*, now=None):
 
 
 def restriction_reason(member: Member, *, now: datetime | None = None,) -> str | None:
-    overdue = list(get_overdue_rentals(now=now).filter(member=member))
+    now = timezone.now() if now is None else now
+
+    overdue = list(
+        Rental.objects.filter(member=member, due_at__lt=now,)
+        .filter(
+            Q(status=RentalStatus.ON_LOAN)
+            | Q(
+                status=RentalStatus.RETURN_REQUESTED,
+                return_expires_at__lte=now,
+            )
+        )
+        .select_related("item")
+        .order_by("due_at", "pk")
+    )
 
     lost = list(get_unsettled_lost_rentals().filter(member=member))
 
@@ -600,17 +613,21 @@ def restriction_reason(member: Member, *, now: datetime | None = None,) -> str |
 
     for rental in overdue:
         due_at = rental.due_at.astimezone(KST).strftime("%Y-%m-%d %H:%M")
-        reasons.append(
-            f"{rental.item.name} ({rental.item.unique_number}) was due on {due_at}. Request its return to lift this restriction."
-        )
+
+        if rental.status == RentalStatus.RETURN_REQUESTED:
+            reasons.append(
+                f"{rental.item.name} ({rental.item.unique_number}) has an expired return request. Request its return again after the expired request is cleared."
+            )
+        else:
+            reasons.append(
+                f"{rental.item.name} ({rental.item.unique_number}) was due on {due_at}. Request its return to lift this restriction."
+            )
 
     for rental in lost:
         reasons.append(
             f"{rental.item.name} ({rental.item.unique_number}) is lost and unsettled. Contact a manager to settle this rental."
         )
-
-    return ("Renting is restricted because " + " ".join(reasons))
-
+    return "Renting is restricted because " + " ".join(reasons)
 
 def _process_rental_notifications(rental_id, *, now):
     local_now = now.astimezone(KST)
