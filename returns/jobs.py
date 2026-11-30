@@ -10,3 +10,9 @@ def expire_return_requests(now):
 
     if expired:
         logger.info("Expired %s return request(s).", expired,)
+
+@periodic_job(minutes=1)
+def process_overdue_notifications(now):
+    processed = services.process_overdue_notifications(now=now,)
+    if processed:
+        logger.info("Processed %s rental notification event(s).", processed,)

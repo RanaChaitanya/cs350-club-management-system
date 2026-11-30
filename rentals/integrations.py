@@ -59,28 +59,9 @@ def notify_managers(
 
 
 def restriction_reason(member: Member, *, now: datetime | None = None) -> str | None:
-    # TODO: switch to returns.services.restriction_reason (contract D1). Does not cover FR-OVD-06.
-    overdue = (
-        Rental.objects.filter(
-            member=member,
-            status=RentalStatus.ON_LOAN,
-            due_at__lt=now if now is not None else timezone.now(),
-        )
-        .select_related("item")
-        .order_by("due_at", "pk")
-        .first()
-    )
-    if overdue is None:
-        return None
-
-    return _(
-        "Renting is restricted because %(item)s (%(number)s) was due on %(due_at)s. "
-        "Request its return to lift the restriction for this rental."
-    ) % {
-        "item": overdue.item.name,
-        "number": overdue.item.unique_number,
-        "due_at": timezone.localtime(overdue.due_at).strftime("%Y-%m-%d %H:%M"),
-    }
+    # TODO: (DONE) switch to returns.services.restriction_reason (contract D1). Does not cover FR-OVD-06.
+    from returns.services import restriction_reason as check_restriction
+    return check_restriction(member, now=now)
 
 
 def log_status_change(

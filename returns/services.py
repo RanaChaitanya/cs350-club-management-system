@@ -1,11 +1,13 @@
-
 import logging
-from datetime import timedelta
+from datetime import timedelta, datetime, time
+from zoneinfo import ZoneInfo
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from PIL import Image
+from django.db.models import Q
+from core.models import Notification
 
 from core.models import (
     Item,
@@ -30,7 +32,11 @@ from rentals.services import days_late
 logger = logging.getLogger(__name__)
 
 RETURN_WINDOW = timedelta(hours=72)
+KST = ZoneInfo("Asia/Seoul")
 
+DUE_SOON_NOTIFICATION = "due_soon"
+OVERDUE_NOTIFICATION = "overdue"
+OVERDUE_REMINDER_NOTIFICATION = "overdue_reminder"
 
 class ReturnActionError(Exception):
     pass
@@ -575,3 +581,140 @@ def reject_return_request(*, rental_id, manager, expected_version, reason,):
         )
 
         return rental
+
+
+def get_overdue_rentals(*, now=None):
+    now = timezone.now() if now is None else now
+
+    return (
+        Rental.objects.filter(
+            status=RentalStatus.ON_LOAN,
+            due_at__lt=now,
+        )
+        .select_related("item", "member")
+        .order_by("due_at", "pk")
+    )
+
+
+def restriction_reason(member: Member, *, now: datetime | None = None,) -> str | None:
+    overdue = list(get_overdue_rentals(now=now).filter(member=member))
+
+    if not overdue:
+        return None
+    rental = overdue[0]
+
+    due_at = rental.due_at.astimezone(KST).strftime("%Y-%m-%d %H:%M")
+    reason = (
+        f"Renting is restricted because {rental.item.name} "
+        f"({rental.item.unique_number}) was due on {due_at}. "
+        "Request its return to lift the restriction for this rental."
+    )
+    if len(overdue) > 1:
+        reason += (
+            f" You have {len(overdue)} overdue rentals in total. "
+            "All overdue rentals must be addressed before "
+            "you can request new equipment."
+        )
+    return reason
+
+
+def _process_rental_notifications(rental_id, *, now):
+    local_now = now.astimezone(KST)
+    today = local_now.date()
+    today_9am = datetime.combine(today, time(9), tzinfo=KST)
+    tomorrow_start = datetime.combine(today + timedelta(days=1), time.min, tzinfo=KST,)
+
+    with transaction.atomic():
+        item, rental, member = _lock_rental(rental_id)
+        if (rental.status != RentalStatus.ON_LOAN or rental.due_at is None):
+            return 0
+
+        due_date = rental.due_at.astimezone(KST).date()
+        notifications = Notification.objects.filter(recipient=member, linked_rental=rental,)
+
+        if now > rental.due_at:
+            late_days = days_late(rental.due_at, requested_at=now,)
+
+            if not notifications.filter(type=OVERDUE_NOTIFICATION).exists():
+                notify(
+                    member,
+                    OVERDUE_NOTIFICATION,
+                    f"Your rental of {item.name} is overdue. "
+                    "Request its return to lift the rental restriction.",
+                    rental=rental,
+                    item=item,
+                )
+
+                notify_managers(
+                    OVERDUE_NOTIFICATION,
+                    f"{member.name}'s rental of {item.name} is overdue.",
+                    rental=rental,
+                    item=item,
+                )
+
+                return 1
+
+            if local_now < today_9am:
+                return 0
+
+            already_notified_today = notifications.filter(
+                type__in=[OVERDUE_NOTIFICATION, OVERDUE_REMINDER_NOTIFICATION,],
+                created_at__gte=today_9am,
+                created_at__lt=tomorrow_start,
+            ).exists()
+
+            if already_notified_today:
+                return 0
+
+            notify(
+                member,
+                OVERDUE_REMINDER_NOTIFICATION,
+                f"Your rental of {item.name} is "
+                f"{late_days} day(s) overdue. "
+                "Please request its return.",
+                rental=rental,
+                item=item,
+            )
+
+            return 1
+
+        if (due_date == today + timedelta(days=1) and local_now >= today_9am):
+            if notifications.filter(type=DUE_SOON_NOTIFICATION).exists():
+                return 0
+
+            notify(
+                member,
+                DUE_SOON_NOTIFICATION,
+                f"Your rental of {item.name} is due tomorrow "
+                f"({due_date:%Y-%m-%d}).",
+                rental=rental,
+                item=item,
+            )
+            return 1
+
+        return 0
+
+
+def process_overdue_notifications(*, now=None):
+    now = timezone.now() if now is None else now
+
+    local_now = now.astimezone(KST)
+    today = local_now.date()
+    today_9am = datetime.combine(today, time(9), tzinfo=KST)
+    tomorrow_start = datetime.combine(today + timedelta(days=1), time.min, tzinfo=KST,)
+
+    tomorrow_end = tomorrow_start + timedelta(days=1)
+    candidates = Q(due_at__lt=now)
+    if local_now >= today_9am:
+        candidates |= Q(due_at__gte=tomorrow_start, due_at__lt=tomorrow_end,)
+
+    rental_ids = list(Rental.objects.filter(candidates,status=RentalStatus.ON_LOAN,).values_list("pk", flat=True))
+
+    processed = 0
+    for rental_id in rental_ids:
+        try:
+            processed += _process_rental_notifications(rental_id, now=now,)
+        except Exception:
+            logger.exception("Could not process notifications for rental %s.", rental_id,)
+
+    return processed
