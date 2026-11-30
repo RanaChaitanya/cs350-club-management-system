@@ -29,4 +29,14 @@ urlpatterns = [
         views.CancelReturnRequestView.as_view(),
         name="cancel_request",
     ),
+    path(
+        "<int:pk>/check-in/",
+        views.CheckInDetailView.as_view(),
+        name="check_in_detail",
+    ),
+    path(
+        "<int:pk>/reject/",
+        views.RejectReturnRequestView.as_view(),
+        name="reject_request",
+    ),
 ]

@@ -1,7 +1,81 @@
 {% extends "base.html" %}
 
-{% block title %}Return Check-ins | Club Equipment{% endblock %}
+{% block title %}Check-in | Club Equipment{% endblock %}
 
 {% block content %}
-    <h1 class="page-title mb-4">Return Check-ins</h1>
+<h1 class="page-title mb-4">Check-in</h1>
+
+<section class="mb-4">
+    <h2 class="h5 mb-3"> Pending Returns ({{ pending_returns|length }}) </h2>
+
+    {% for rental in pending_returns %}
+        <article class="app-card p-3 mb-3">
+
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <h3 class="h6 mb-1">{{ rental.item.name }}</h3>
+
+                    <div class="text-secondary small">
+                        {{ rental.item.unique_number }}
+                        · {{ rental.member.name }}
+                        ({{ rental.member.user_id }})
+                    </div>
+                </div>
+
+                {% include "components/status_badge.html" with status=rental.item.status %}
+            </div>
+
+            <p class="small mb-1">
+                Requested:
+                {{ rental.return_requested_at|date:"Y-m-d H:i" }}
+            </p>
+
+            <p class="small mb-3">
+                {% if rental.return_expires_at and rental.return_expires_at > now %}
+                    Expires in
+                    {{ rental.return_expires_at|timeuntil:now }}
+                {% else %}
+                    <span class="text-danger"> Expired — awaiting automatic reset </span>
+                {% endif %}
+            </p>
+
+            {% if rental.return_expires_at and rental.return_expires_at > now %}
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-primary" href="{% url 'returns:check_in_detail' rental.pk %}"> Check-in </a>
+                    <a class="btn btn-outline-danger" href="{% url 'returns:reject_request' rental.pk %}"> Reject </a>
+                </div>
+            {% endif %}
+
+        </article>
+    {% empty %}
+        <div class="app-card p-3 text-secondary"> No pending return requests. </div>
+    {% endfor %}
+</section>
+
+<section>
+    <h2 class="h5 mb-3"> Direct Returns ({{ direct_returns|length }})</h2>
+
+    {% for rental in direct_returns %}
+        <article class="app-card p-3 mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <h3 class="h6 mb-1">{{ rental.item.name }}</h3>
+
+                    <div class="text-secondary small">
+                        {{ rental.item.unique_number }}
+                        · {{ rental.member.name }}
+                        ({{ rental.member.user_id }})
+                    </div>
+                </div>
+                {% include "components/status_badge.html" with status=rental.item.status %}
+            </div>
+
+            <p class="small mb-3"> Due: {{ rental.due_at|date:"Y-m-d H:i" }}</p>
+            <a class="btn btn-primary" href="{% url 'returns:check_in_detail' rental.pk %}"> Direct Return </a>
+        </article>
+    {% empty %}
+        <div class="app-card p-3 text-secondary"> No active rentals. </div>
+    {% endfor %}
+</section>
+
 {% endblock %}

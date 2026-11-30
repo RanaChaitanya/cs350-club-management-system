@@ -15,6 +15,9 @@ from core.models import (
     PhotoKind,
     Rental,
     RentalStatus,
+    CheckInResult,
+    ChecklistStage,
+    RentalChecklistResult,
 )
 from core.photos import atomic_with_files, validate_photos
 from rentals.integrations import (
@@ -22,6 +25,7 @@ from rentals.integrations import (
     notify,
     notify_managers,
 )
+from rentals.services import days_late
 
 logger = logging.getLogger(__name__)
 
@@ -90,10 +94,10 @@ def _change_status(target, new_status, *, changed_by=None, reason=None, update_f
     )
 
 
-def _save_photos(rental, member, photos, saved):
+
+def _save_photos(rental, member, photos, saved, *, kind=PhotoKind.RETURN_REQUEST,):
     for file in photos:
         file.seek(0)
-
         try:
             with Image.open(file) as image:
                 mime_type = Image.MIME[image.format]
@@ -102,7 +106,7 @@ def _save_photos(rental, member, photos, saved):
 
         photo = Photo(
             rental=rental,
-            kind=PhotoKind.RETURN_REQUEST,
+            kind=kind,
             file_size_bytes=file.size,
             mime_type=mime_type,
             uploaded_by=member,
@@ -111,6 +115,7 @@ def _save_photos(rental, member, photos, saved):
         photo.image.save(file.name, file, save=False)
         saved.track(photo.image)
         photo.save()
+
 
 
 def request_return(
@@ -309,3 +314,264 @@ def expire_return_requests(*, now=None):
             )
 
     return expired
+
+
+def _check_manager(manager):
+    if not Member.objects.filter(
+        pk=manager.pk,
+        role="Manager",
+        is_active=True,
+    ).exists():
+        raise PermissionDenied
+
+
+def get_check_in_parts(rental):
+    return rental.checklist_results.filter(
+        stage=ChecklistStage.HANDOVER,
+    ).order_by("part_name")
+
+
+def check_in_blocked_reason(rental, *, now=None):
+    now = timezone.now() if now is None else now
+
+    if rental.status == RentalStatus.RETURN_REQUESTED:
+        if rental.item.status != ItemStatus.AWAITING_CHECKIN:
+            return f"Current item status: {rental.item.status}."
+
+        if (
+            rental.return_requested_at is None
+            or rental.return_expires_at is None
+        ):
+            return "The return request has invalid timestamps."
+
+        if rental.return_expires_at <= now:
+            return "This return request has expired. Refresh after the expiry job runs."
+
+    elif rental.status == RentalStatus.ON_LOAN:
+        if rental.item.status != ItemStatus.ON_LOAN:
+            return f"Current item status: {rental.item.status}."
+
+    else:
+        return (
+            f"This rental cannot be checked in. "
+            f"Current status: {rental.status}."
+        )
+
+    if rental.due_at is None or rental.handed_over_at is None:
+        return "This rental has incomplete handover information."
+
+    return None
+
+
+def record_check_in(
+    *,
+    rental_id,
+    manager,
+    expected_version,
+    photos,
+    checklist,
+    result,
+    note="",
+):
+    _check_manager(manager)
+
+    note = note.strip()
+
+    if result not in CheckInResult.values:
+        raise ReturnActionError("Invalid check-in result.")
+
+    if len(note) > 500:
+        raise ReturnActionError(
+            "The condition note cannot exceed 500 characters."
+        )
+
+    if result == CheckInResult.DAMAGED_OR_MISSING and not note:
+        raise ReturnActionError(
+            "A reason is required for damaged or missing parts."
+        )
+
+    try:
+        validate_photos(photos, min_count=1)
+    except ValidationError as error:
+        raise ReturnActionError(
+            " ".join(error.messages)
+        ) from error
+
+    try:
+        with atomic_with_files() as saved:
+            item, rental, member = _lock_rental(rental_id)
+
+            _check_manager(manager)
+            _check_version(rental, expected_version)
+
+            now = timezone.now()
+
+            blocked_reason = check_in_blocked_reason(
+                rental,
+                now=now,
+            )
+
+            if blocked_reason:
+                raise ReturnActionError(blocked_reason)
+
+            parts = list(get_check_in_parts(rental))
+
+            if set(checklist) != {part.pk for part in parts}:
+                raise ReturnActionError(
+                    "The parts checklist has changed. "
+                    "Refresh the page and try again."
+                )
+
+            if result == CheckInResult.OK and any(
+                not checklist[part.pk][0]
+                for part in parts
+            ):
+                raise ReturnActionError(
+                    "Missing parts cannot be recorded as OK."
+                )
+
+            direct = rental.status == RentalStatus.ON_LOAN
+
+            rental.is_direct_return = direct
+
+            if direct:
+                rental.return_requested_at = now
+                rental.return_condition_note = None
+
+            rental.return_expires_at = None
+            rental.checked_in_at = now
+            rental.check_in_manager = manager
+            rental.check_in_result = result
+            rental.check_in_note = note or None
+
+            results = []
+
+            for part in parts:
+                is_present, part_note = checklist[part.pk]
+                part_note = part_note.strip()
+
+                if len(part_note) > 200:
+                    raise ReturnActionError(
+                        "Part notes cannot exceed 200 characters."
+                    )
+
+                results.append(
+                    RentalChecklistResult(
+                        rental=rental,
+                        stage=ChecklistStage.CHECK_IN,
+                        part_name=part.part_name,
+                        expected_quantity=part.expected_quantity,
+                        is_present=is_present,
+                        note=part_note or None,
+                    )
+                )
+
+            RentalChecklistResult.objects.bulk_create(results)
+
+            _save_photos(
+                rental,
+                manager,
+                photos,
+                saved,
+                kind=PhotoKind.CHECK_IN,
+            )
+
+            _change_status(
+                rental,
+                RentalStatus.RETURNED,
+                changed_by=manager,
+                reason=note or "Check-in completed.",
+                update_fields=(
+                    "is_direct_return",
+                    "return_requested_at",
+                    "return_condition_note",
+                    "return_expires_at",
+                    "checked_in_at",
+                    "check_in_manager",
+                    "check_in_result",
+                    "check_in_note",
+                ),
+            )
+
+            item.condition_note = note or None
+
+            if result == CheckInResult.OK:
+                new_item_status = ItemStatus.AVAILABLE
+                item.unavailable_reason = None
+            else:
+                new_item_status = ItemStatus.UNAVAILABLE
+                item.unavailable_reason = note
+
+            _change_status(
+                item,
+                new_item_status,
+                changed_by=manager,
+                reason=note or "Check-in completed.",
+                update_fields=(
+                    "condition_note",
+                    "unavailable_reason",
+                ),
+            )
+
+            late_days = days_late(rental.due_at, requested_at=rental.return_requested_at,)
+
+            timing = (f"{late_days} day(s) late" if late_days else "On time")
+
+            notify(
+                member,
+                "check_in_completed",
+                f"Check-in for {item.name} is complete. "
+                f"Result: {result}. {timing}.",
+                rental=rental,
+                item=item,
+            )
+
+            return rental
+
+    except OSError as error:
+        raise ReturnActionError(
+            "Photo upload failed. Please try again."
+        ) from error
+
+    except IntegrityError as error:
+        raise ReturnActionError(
+            "Check-in could not be saved. "
+            "Refresh the page and try again."
+        ) from error
+
+
+def reject_return_request(*, rental_id, manager, expected_version, reason,):
+    _check_manager(manager)
+
+    reason = reason.strip()
+    if not reason:
+        raise ReturnActionError("A rejection reason is required.")
+    if len(reason) > 500:
+        raise ReturnActionError("The rejection reason cannot exceed 500 characters.")
+
+    with transaction.atomic():
+        item, rental, member = _lock_rental(rental_id)
+        _check_manager(manager)
+        _check_version(rental, expected_version)
+        _check_status(item, rental, RentalStatus.RETURN_REQUESTED, ItemStatus.AWAITING_CHECKIN,)
+
+        if (rental.return_expires_at is None or rental.return_expires_at <= timezone.now()):
+            raise ReturnActionError("This return request has expired.")
+
+        _reset_return(
+            item,
+            rental,
+            changed_by=manager,
+            reason=f"Return request rejected: {reason}",
+        )
+
+        notify(
+            member,
+            "return_request_rejected",
+            f"Your return request for {item.name} was rejected. "
+            f"Reason: {reason}",
+            rental=rental,
+            item=item,
+        )
+
+        return rental
