@@ -21,6 +21,25 @@ from . import services
 from .forms import RentalRequestForm
 
 
+def _prepare_rental_cards(rentals):
+    attach_rental_history(rentals)
+    for rental in rentals:
+        rental.days_left = (
+            services.days_until_due(rental.due_at)
+            if rental.due_at and rental.status == models.RentalStatus.ON_LOAN
+            else None
+        )
+        rental.days_overdue = (
+            -rental.days_left if rental.days_left is not None and rental.days_left < 0 else None
+        )
+        rental.return_days_late = (
+            services.days_late(rental.due_at, requested_at=rental.return_requested_at)
+            if rental.status == models.RentalStatus.RETURN_REQUESTED
+            and rental.due_at
+            and rental.return_requested_at
+            else None
+        )
+
 
 class MyRentalsView(LoginRequiredMixin, TemplateView):
     template_name = "rentals/my_rentals.html"
@@ -48,28 +67,7 @@ class MyRentalsView(LoginRequiredMixin, TemplateView):
             *past_rentals,
         ]
 
-        attach_rental_history(displayed)
-
-        for rental in displayed:
-            rental.days_left = (
-                services.days_until_due(rental.due_at)
-                if rental.due_at
-                and rental.status == models.RentalStatus.ON_LOAN
-                else None
-            )
-            rental.days_overdue = (
-                -rental.days_left
-                if rental.days_left is not None
-                and rental.days_left < 0
-                else None
-            )
-            rental.return_days_late = (
-                services.days_late(rental.due_at, requested_at=rental.return_requested_at)
-                if rental.status == models.RentalStatus.RETURN_REQUESTED
-                and rental.due_at
-                and rental.return_requested_at
-                else None
-            )
+        _prepare_rental_cards(displayed)
 
         details_template = "returns/rental_details.html"
         try:
@@ -83,6 +81,29 @@ class MyRentalsView(LoginRequiredMixin, TemplateView):
             rental_details_template=details_template,
         )
         return context
+
+
+class RentalDetailView(LoginRequiredMixin, DetailView):
+    template_name = "rentals/detail.html"
+    context_object_name = "rental"
+
+    def get_queryset(self):
+        rentals = Rental.objects.select_related("item", "member", "lost_settled_by")
+        if self.request.user.is_staff:
+            return rentals
+        return rentals.filter(member=self.request.user)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        _prepare_rental_cards([self.object])
+        show_manager_details = self.object.member_id != self.request.user.pk
+        context.update(
+            active_nav="manage" if show_manager_details else "rentals",
+            show_manager_details=show_manager_details,
+            rental_details_template="returns/rental_details.html",
+        )
+        return context
+
 
 class RequestManagementView(ManagerRequiredMixin, TemplateView):
     template_name = "rentals/manage_requests.html"

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Rental details" %} | {% translate "Club Equipment" %}{% endblock %}
+
+{% block content %}
+    <a class="d-inline-block mb-3" href="{% url 'notifications:inbox' %}">{% translate "Back to notifications" %}</a>
+    <h1 class="page-title mb-4">{% translate "Rental details" %}</h1>
+
+    {% if show_manager_details %}
+        {% include "returns/manager_rental_card.html" with expand_details=True %}
+    {% else %}
+        {% include "rentals/includes/rental_card.html" with expand_details=True %}
+    {% endif %}
+{% endblock %}

@@ -1,7 +1,48 @@
 {% extends "base.html" %}
+{% load i18n %}
 
-{% block title %}Notifications | Club Equipment{% endblock %}
+{% block title %}{% translate "Notifications" %} | {% translate "Club Equipment" %}{% endblock %}
 
 {% block content %}
-    <h1 class="page-title mb-4">Notifications</h1>
+    <h1 class="page-title mb-4">{% translate "Notifications" %}</h1>
+
+    {% if notifications %}
+        <ul class="list-unstyled d-grid gap-2">
+            {% for notification in notifications %}
+                <li class="app-card overflow-hidden{% if not notification.read_at %} border-primary bg-primary-subtle{% endif %}">
+                    <form method="post" action="{% url 'notifications:open' notification.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn w-100 p-3 text-start d-flex align-items-center gap-3">
+                            <span class="flex-grow-1">
+                                <span class="d-block text-break{% if not notification.read_at %} fw-semibold{% endif %}">{{ notification.message }}</span>
+                                <time class="text-body-secondary small" datetime="{{ notification.created_at|date:'c' }}">
+                                    {{ notification.created_at|date:"Y-m-d H:i" }}
+                                </time>
+                            </span>
+                            {% if not notification.read_at %}
+                                <span class="badge text-bg-primary">{% translate "Unread" %}</span>
+                            {% endif %}
+                            {% if notification.linked_rental_id or notification.linked_item_id %}
+                                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                            {% endif %}
+                        </button>
+                    </form>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="text-body-secondary">{% translate "You have no notifications yet." %}</p>
+    {% endif %}
+
+    {% if is_paginated %}
+        <nav class="d-flex align-items-center gap-3" aria-label="{% translate 'Notification pages' %}">
+            {% if page_obj.has_previous %}
+                <a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}">{% translate "Previous" %}</a>
+            {% endif %}
+            <span>{% blocktranslate with current=page_obj.number total=page_obj.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktranslate %}</span>
+            {% if page_obj.has_next %}
+                <a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}">{% translate "Next" %}</a>
+            {% endif %}
+        </nav>
+    {% endif %}
 {% endblock %}
