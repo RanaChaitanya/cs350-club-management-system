@@ -18,3 +18,4 @@ staticfiles/
 
 # Secrets
 .env
+.env.production

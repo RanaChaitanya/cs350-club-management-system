@@ -1,0 +1,54 @@
+x-production-django: &production-django
+  image: club-management:production
+  environment:
+    SECRET_KEY: "${CLUB_PROD_SECRET_KEY:?Set CLUB_PROD_SECRET_KEY}"
+    DEBUG: "False"
+    ALLOWED_HOSTS: "${CLUB_DOMAIN:?Set CLUB_DOMAIN}"
+    CSRF_TRUSTED_ORIGINS: "https://${CLUB_DOMAIN:?Set CLUB_DOMAIN}"
+    DATABASE_URL: "postgresql://club:${CLUB_PROD_DB_PASSWORD:?Set CLUB_PROD_DB_PASSWORD}@db:5432/club"
+    BEHIND_HTTPS_PROXY: "True"
+    SECURE_SSL_REDIRECT: "True"
+
+services:
+  db:
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: "${CLUB_PROD_DB_PASSWORD:?Set CLUB_PROD_DB_PASSWORD}"
+
+  migrate:
+    <<: *production-django
+    command: ["sh", "-ec", "python manage.py migrate --noinput && python manage.py collectstatic --noinput"]
+    volumes:
+      - static_data:/app/staticfiles
+
+  web:
+    <<: *production-django
+    restart: unless-stopped
+    command: ["gunicorn", "--bind", "0.0.0.0:8000", "config.wsgi:application"]
+    ports: !reset []
+
+  scheduler:
+    <<: *production-django
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      CLUB_DOMAIN: "${CLUB_DOMAIN:?Set CLUB_DOMAIN}"
+    depends_on:
+      web:
+        condition: service_started
+    ports:
+      - "${CLUB_BIND_IP:-0.0.0.0}:80:80"
+      - "${CLUB_BIND_IP:-0.0.0.0}:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - static_data:/srv/static:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  static_data:
+  caddy_data:
+  caddy_config:
