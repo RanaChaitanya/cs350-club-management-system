@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% load i18n static %}
+
+{% block title %}
+  {% if is_edit %}{% translate "Edit Item" %}{% else %}{% translate "Register Item" %}{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">
+    {% if is_edit %}
+      {% translate "Edit Item" %} &middot; {{ item.unique_number }}
+    {% else %}
+      {% translate "Register Item" %}
+    {% endif %}
+  </h1>
+  <a
+    href="{% if is_edit %}{% url 'items:detail' item.pk %}{% else %}{% url 'items:manage' %}{% endif %}"
+    class="btn btn-outline-secondary btn-sm"
+  >
+    {% translate "Cancel" %}
+  </a>
+</div>
+
+<form method="post" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger">
+      {% for error in form.non_field_errors %}
+        <div>{{ error }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      {% if is_edit %}
+        <div class="mb-3">
+          <label class="form-label">{% translate "Unique number" %}</label>
+          <input type="text" class="form-control" value="{{ item.unique_number }}" readonly disabled>
+        </div>
+      {% endif %}
+
+      <div class="mb-3">
+        <label for="{{ form.name.id_for_label }}" class="form-label">{{ form.name.label }}</label>
+        {{ form.name }}
+        {% for error in form.name.errors %}
+          <div class="invalid-feedback d-block">{{ error }}</div>
+        {% endfor %}
+      </div>
+
+      <div class="mb-3">
+        <label for="{{ form.type.id_for_label }}" class="form-label">{{ form.type.label }}</label>
+        {{ form.type }}
+        <datalist id="item-type-list">
+          {% for t in types %}
+            <option value="{{ t }}"></option>
+          {% endfor %}
+        </datalist>
+        {% for error in form.type.errors %}
+          <div class="invalid-feedback d-block">{{ error }}</div>
+        {% endfor %}
+      </div>
+
+      {% if not is_edit %}
+        <div class="mb-3">
+          <label for="{{ form.number_prefix.id_for_label }}" class="form-label">
+            {{ form.number_prefix.label }}
+          </label>
+          {{ form.number_prefix }}
+          <div class="form-text">{{ form.number_prefix.help_text }}</div>
+          {% for error in form.number_prefix.errors %}
+            <div class="invalid-feedback d-block">{{ error }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="mb-3">
+        <label for="{{ form.storage_location.id_for_label }}" class="form-label">
+          {{ form.storage_location.label }}
+        </label>
+        {{ form.storage_location }}
+        {% for error in form.storage_location.errors %}
+          <div class="invalid-feedback d-block">{{ error }}</div>
+        {% endfor %}
+      </div>
+
+      <div class="mb-0">
+        <label for="{{ form.condition_note.id_for_label }}" class="form-label">
+          {{ form.condition_note.label }}
+        </label>
+        {{ form.condition_note }}
+        {% for error in form.condition_note.errors %}
+          <div class="invalid-feedback d-block">{{ error }}</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h2 class="h6 mb-0">{% translate "Parts list" %}</h2>
+      {% if not parts_locked %}
+        <button type="button" id="add-part-row" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-plus-lg me-1"></i>{% translate "Add part" %}
+        </button>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      {% if parts_locked %}
+        <div class="alert alert-warning small mb-3">
+          {% translate "Parts can’t be edited while this item is rented out." %}
+        </div>
+      {% endif %}
+
+      {% if formset.non_form_errors %}
+        <div class="alert alert-danger small">
+          {% for error in formset.non_form_errors %}
+            <div>{{ error }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {{ formset.management_form }}
+
+      <div id="parts-formset-rows" class="vstack gap-2">
+        {% for part_form in formset %}
+          <div class="row g-2 align-items-start part-form-row">
+            {{ part_form.id }}
+            <div class="col-7">
+              {% if parts_locked %}
+                <input
+                  type="text"
+                  class="form-control"
+                  value="{{ part_form.instance.name }}"
+                  readonly
+                  disabled
+                >
+              {% else %}
+                {{ part_form.name }}
+                {% for error in part_form.name.errors %}
+                  <div class="invalid-feedback d-block">{{ error }}</div>
+                {% endfor %}
+              {% endif %}
+            </div>
+            <div class="col-3">
+              {% if parts_locked %}
+                <input
+                  type="number"
+                  class="form-control"
+                  value="{{ part_form.instance.quantity }}"
+                  readonly
+                  disabled
+                >
+              {% else %}
+                {{ part_form.quantity }}
+                {% for error in part_form.quantity.errors %}
+                  <div class="invalid-feedback d-block">{{ error }}</div>
+                {% endfor %}
+              {% endif %}
+            </div>
+            <div class="col-2 d-grid">
+              {% if not parts_locked %}
+                <div class="d-none">{{ part_form.DELETE }}</div>
+                <button
+                  type="button"
+                  class="btn btn-outline-danger remove-part-row"
+                  title="{% translate 'Remove part' %}"
+                >
+                  <i class="bi bi-trash"></i>
+                </button>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      {% if not parts_locked %}
+        <template id="empty-part-form">
+          <div class="row g-2 align-items-start part-form-row">
+            {{ formset.empty_form.id }}
+            <div class="col-7">{{ formset.empty_form.name }}</div>
+            <div class="col-3">{{ formset.empty_form.quantity }}</div>
+            <div class="col-2 d-grid">
+              <div class="d-none">{{ formset.empty_form.DELETE }}</div>
+              <button
+                type="button"
+                class="btn btn-outline-danger remove-part-row"
+                title="{% translate 'Remove part' %}"
+              >
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </div>
+        </template>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-header">
+      <h2 class="h6 mb-0">{% translate "Registration photos (1 to 5)" %}</h2>
+    </div>
+    <div class="card-body">
+      {% if is_edit and existing_photos %}
+        <div class="row row-cols-2 row-cols-sm-3 g-3 mb-3">
+          {% for photo in existing_photos %}
+            <div class="col">
+              <div class="border rounded p-2 text-center h-100">
+                <img
+                  src="{% url 'items:photo' photo.pk %}"
+                  alt="{{ item.name }}"
+                  class="img-fluid rounded mb-2 object-fit-cover"
+                  style="height: 110px; width: 100%;"
+                >
+                <div class="form-check d-inline-block">
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    name="remove_photos"
+                    value="{{ photo.pk }}"
+                    id="remove-photo-{{ photo.pk }}"
+                  >
+                  <label class="form-check-label small" for="remove-photo-{{ photo.pk }}">
+                    {% translate "Remove" %}
+                  </label>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if is_edit %}
+        {% include "components/photo_input.html" with photo_id="item-photos" min_photos=0 photo_field_name="new_photos" %}
+        {% for error in form.new_photos.errors %}
+          <div class="invalid-feedback d-block">{{ error }}</div>
+        {% endfor %}
+      {% else %}
+        {% include "components/photo_input.html" with photo_id="item-photos" min_photos=1 %}
+        {% for error in form.photos.errors %}
+          <div class="invalid-feedback d-block">{{ error }}</div>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="d-grid mb-4">
+    <button type="submit" class="btn btn-primary btn-lg">
+      {% if is_edit %}{% translate "Save changes" %}{% else %}{% translate "Register item" %}{% endif %}
+    </button>
+  </div>
+</form>
+
+{% if is_edit %}
+  <div class="card shadow-sm mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h2 class="h6 mb-0">{% translate "Status & QR Label" %}</h2>
+      {% include "components/status_badge.html" with status=item.status %}
+    </div>
+    <div class="card-body">
+      {% if item.status == "AVAILABLE" %}
+        <button
+          type="button"
+          class="btn btn-outline-danger me-2 mb-2"
+          data-bs-toggle="modal"
+          data-bs-target="#markUnavailableModal"
+        >
+          <i class="bi bi-slash-circle me-1"></i>{% translate "Mark unavailable" %}
+        </button>
+      {% elif item.status == "UNAVAILABLE" %}
+        {% if item.unavailable_reason %}
+          <div class="alert alert-secondary small mb-3">
+            <strong>{% translate "Unavailable reason:" %}</strong> {{ item.unavailable_reason }}
+          </div>
+        {% endif %}
+        <button
+          type="button"
+          class="btn btn-success me-2 mb-2"
+          data-bs-toggle="modal"
+          data-bs-target="#markAvailableModal"
+        >
+          <i class="bi bi-check-circle me-1"></i>{% translate "Return to Available" %}
+        </button>
+      {% else %}
+        <p class="text-muted small mb-3">
+          {% translate "Active rental workflows control this item’s status." %}
+        </p>
+      {% endif %}
+
+      <a href="{% url 'items:label' item.pk %}" class="btn btn-outline-secondary mb-2">
+        <i class="bi bi-qr-code me-1"></i>{% translate "Print QR label" %}
+      </a>
+    </div>
+  </div>
+
+  {% include "items/includes/status_modals.html" %}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+  {{ block.super }}
+  <script src="{% static 'js/item_parts.js' %}"></script>
+{% endblock %}

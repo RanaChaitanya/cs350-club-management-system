@@ -5,7 +5,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core.models import Item, ItemPart, Photo, Rental, StatusLog
+from core.models import Item, ItemPart, Photo, Rental
 from core.models.choices import ItemStatus, PhotoKind, RentalStatus
 from core.permissions import user_is_manager
 from core.photos import atomic_with_files
@@ -179,10 +179,9 @@ def register_item(
         _save_registration_photos(item=item, uploads=photos, manager=manager, saved=saved)
 
         log_status_change(
-            target_type=StatusLog.TargetType.ITEM,
-            target_id=item.pk,
-            previous_status=None,
-            new_status=ItemStatus.AVAILABLE,
+            item,
+            None,
+            ItemStatus.AVAILABLE,
             changed_by=manager,
             reason="Registered",
         )
@@ -309,10 +308,9 @@ def mark_unavailable(
         item.save(update_fields=["status", "unavailable_reason", "updated_at"])
 
         log_status_change(
-            target_type=StatusLog.TargetType.ITEM,
-            target_id=item.pk,
-            previous_status=previous_status,
-            new_status=ItemStatus.UNAVAILABLE,
+            item,
+            previous_status,
+            ItemStatus.UNAVAILABLE,
             changed_by=manager,
             reason=clean_reason,
         )
@@ -343,7 +341,10 @@ def mark_available(
             )
         if item.status != ItemStatus.UNAVAILABLE:
             raise ItemActionError(
-                _("Only unavailable items can be returned to available (current status: %(status)s).")
+                _(
+                    "Only unavailable items can be returned to available "
+                    "(current status: %(status)s)."
+                )
                 % {"status": item.get_status_display()}
             )
 
@@ -356,10 +357,9 @@ def mark_available(
             f"Repaired or recovered: {clean_note}" if clean_note else "Repaired or recovered"
         )
         log_status_change(
-            target_type=StatusLog.TargetType.ITEM,
-            target_id=item.pk,
-            previous_status=previous_status,
-            new_status=ItemStatus.AVAILABLE,
+            item,
+            previous_status,
+            ItemStatus.AVAILABLE,
             changed_by=manager,
             reason=log_reason,
         )

@@ -165,7 +165,7 @@ class TestRegistration:
         assert log.changed_by == manager
 
         # Now force a failure after photo save and confirm zero DB rows and zero leftover files
-        def boom(**kwargs):
+        def boom(*args, **kwargs):
             raise RuntimeError("Simulated log failure")
 
         monkeypatch.setattr(services, "log_status_change", boom)
