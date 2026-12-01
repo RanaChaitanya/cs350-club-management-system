@@ -24,11 +24,8 @@ from core.models import (
     WarningChannel,
 )
 from core.photos import atomic_with_files, validate_photos
-from rentals.integrations import (
-    log_status_change,
-    notify,
-    notify_managers,
-)
+from notifications.services import notify, notify_managers
+from rentals.integrations import log_status_change
 from rentals.services import days_late
 
 logger = logging.getLogger(__name__)

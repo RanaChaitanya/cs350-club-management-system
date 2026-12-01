@@ -2,7 +2,6 @@
 
 Each state change runs in its own transaction and locks the affected rows.
 Views should show ``error.message`` when a service raises ``RentalActionError``.
-Beyond the shared models, services reach other apps through ``rentals.integrations``.
 """
 
 import logging
@@ -29,13 +28,12 @@ from core.models import (
     RentalStatus,
 )
 from core.photos import MAX_PHOTOS, atomic_with_files, validate_photos
+from notifications.services import notify, notify_managers
 
 from . import integrations
 from .integrations import (
     NotificationType,
     log_status_change,
-    notify,
-    notify_managers,
     restriction_reason,
 )
 
