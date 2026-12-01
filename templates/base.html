@@ -33,9 +33,7 @@
       </div>
     {% endfor %}
 
-    {% if active_nav == "profile" %}
-      {% include "returns/restriction_status.html" with show_clear=True %}
-    {% elif rental_restriction_reason %}
+    {% if rental_restriction_reason and active_nav != "profile" %}
       {% include "returns/restriction_status.html" %}
     {% endif %}
 

@@ -4,6 +4,9 @@
 
 {% block content %}
 <h1 class="page-title mb-4">My Page</h1>
+
+{% include "returns/restriction_status.html" with show_clear=True %}
+
 <div class="app-card p-4">
     <div class="mb-3">
         <div class="fw-semibold">{{ user.name }}</div>
