@@ -1,14 +1,15 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.views import View
-from django.views.generic import TemplateView, DetailView
+from django.views.generic import TemplateView
 
 from core.models import Item, Photo
-from core.models.choices import ItemStatus
-from core.permissions import ManagerRequiredMixin
+from core.models.choices import ItemStatus, PhotoKind
+from core.permissions import ManagerRequiredMixin, user_is_manager
 from core.photos import private_file_response
 
-from .selectors import filter_items, item_types
+from .selectors import build_item_history, due_date_for, filter_items, item_types
 
 
 class ItemPhotoView(LoginRequiredMixin, View):
@@ -57,11 +58,43 @@ class ItemListView(LoginRequiredMixin, TemplateView):
         return context
 
 
-class ItemDetailView(LoginRequiredMixin, DetailView):
-    model = Item
+class ItemDetailView(LoginRequiredMixin, TemplateView):
+    """SCR-03 Item Detail with role-based privacy rules (FR-ITM-03, FR-HIS-02, FR-HIS-04)."""
+
     template_name = "items/detail.html"
-    context_object_name = "item"
-    extra_context = {"active_nav": "items"}
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        registration_photos_qs = Photo.objects.filter(
+            kind=PhotoKind.REGISTRATION,
+            purged_at__isnull=True,
+        ).order_by("uploaded_at", "pk")
+
+        item = get_object_or_404(
+            Item.objects.prefetch_related(
+                "parts",
+                Prefetch("photos", queryset=registration_photos_qs, to_attr="registration_photos"),
+            ),
+            pk=self.kwargs["pk"],
+        )
+
+        is_manager = user_is_manager(self.request.user)
+        
+        context.update(
+            {
+                "active_nav": "items",
+                "item": item,
+                "photos": item.registration_photos,
+                "parts": item.parts.all(),
+                "due_date": due_date_for(item),
+                "is_available": item.status == ItemStatus.AVAILABLE,
+                "is_on_loan": item.status == ItemStatus.ON_LOAN,
+                "is_manager": is_manager,
+                "history": build_item_history(item) if is_manager else [],
+            }
+        )
+        return context
+
 
 
 class ItemManageView(ManagerRequiredMixin, TemplateView):
