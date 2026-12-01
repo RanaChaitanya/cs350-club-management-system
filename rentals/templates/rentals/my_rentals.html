@@ -7,13 +7,17 @@
     <h1 class="page-title mb-4">My Rentals</h1>
 
     <section class="mb-4" aria-labelledby="active-rentals-heading">
-        <h2 class="h4 mb-3" id="active-rentals-heading">{% translate "Active rentals" %}</h2>
+        <h2 class="h4 mb-3"
+            id="active-rentals-heading">
+            {% translate "Active rentals" %}
+        </h2>
+
         <div class="d-grid gap-3">
             {% for rental in active_rentals %}
                 {% include "rentals/includes/rental_card.html" %}
             {% empty %}
                 <div>
-                    <p>{% translate "You have no active rentals." %}</p>
+                    <p> {% translate "You have no active rentals." %} </p>
                     <a href="{% url 'items:list' %}">{% translate "Browse items" %}</a>
                 </div>
             {% endfor %}
@@ -21,13 +25,40 @@
     </section>
 
     <section aria-labelledby="past-rentals-heading">
-        <h2 class="h4 mb-3" id="past-rentals-heading">{% translate "Past rentals" %}</h2>
+        <h2 class="h4 mb-3"
+            id="past-rentals-heading">
+            {% translate "Past rentals" %}
+        </h2>
         <div class="d-grid gap-3">
             {% for rental in past_rentals %}
                 {% include "rentals/includes/rental_card.html" %}
             {% empty %}
-                <p>{% translate "No past rentals yet." %}</p>
+                <p> {% translate "No past rentals yet." %} </p>
             {% endfor %}
         </div>
+
+        {% if past_rentals.has_other_pages %}
+            <nav class="d-flex justify-content-between align-items-center gap-2 mt-3" aria-label="Past rentals pagination">
+                {% if past_rentals.has_previous %}
+                    <a class="btn btn-outline-secondary" href="?page={{ past_rentals.previous_page_number }}">
+                        Previous
+                    </a>
+                {% else %}
+                    <span></span>
+                {% endif %}
+                <span class="small text-secondary">
+                    Page {{ past_rentals.number }} of {{ past_rentals.paginator.num_pages }}
+                </span>
+
+                {% if past_rentals.has_next %}
+                    <a class="btn btn-outline-secondary" href="?page={{ past_rentals.next_page_number }}">
+                        Next
+                    </a>
+                {% else %}
+                    <span></span>
+                {% endif %}
+            </nav>
+        {% endif %}
     </section>
+
 {% endblock %}

@@ -75,6 +75,24 @@ class Rental(models.Model):
 
     check_in_note = models.TextField(null=True, blank=True)
 
+    lost_settled_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    lost_settled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="lost_rentals_settled",
+        null=True,
+        blank=True,
+    )
+
+    lost_settlement_note = models.TextField(
+        null=True,
+        blank=True,
+    )
+
     is_direct_return = models.BooleanField(default=False)
     version = models.IntegerField(default=1)
 

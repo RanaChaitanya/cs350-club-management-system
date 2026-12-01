@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Prefetch
+from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.template import TemplateDoesNotExist
@@ -15,9 +15,11 @@ from core.models import Rental
 from core.permissions import ManagerRequiredMixin
 from core.photos import private_file_response
 from rentals import forms, integrations
+from returns.history import attach_rental_history
 
 from . import services
 from .forms import RentalRequestForm
+
 
 
 class MyRentalsView(LoginRequiredMixin, TemplateView):
@@ -29,27 +31,37 @@ class MyRentalsView(LoginRequiredMixin, TemplateView):
         rentals = (
             Rental.objects.filter(member=self.request.user)
             .select_related("item")
-            .prefetch_related(
-                Prefetch(
-                    "photos",
-                    queryset=models.Photo.objects.filter(kind=models.PhotoKind.HANDOVER).order_by(
-                        "uploaded_at", "pk"
-                    ),
-                    to_attr="handover_photos",
-                )
-            )
-            .order_by("-requested_at")
+            .order_by("-requested_at", "-pk")
         )
-        active_rentals = []
-        past_rentals = []
-        for rental in rentals:
+
+        active_rentals = list(
+            rentals.filter(status__in=services.ACTIVE_STATUSES)
+        )
+
+        past_rentals = Paginator(
+            rentals.exclude(status__in=services.ACTIVE_STATUSES),
+            10,
+        ).get_page(self.request.GET.get("page"))
+
+        displayed = [
+            *active_rentals,
+            *past_rentals,
+        ]
+
+        attach_rental_history(displayed)
+
+        for rental in displayed:
             rental.days_left = (
                 services.days_until_due(rental.due_at)
-                if rental.due_at and rental.status == models.RentalStatus.ON_LOAN
+                if rental.due_at
+                and rental.status == models.RentalStatus.ON_LOAN
                 else None
             )
             rental.days_overdue = (
-                -rental.days_left if rental.days_left is not None and rental.days_left < 0 else None
+                -rental.days_left
+                if rental.days_left is not None
+                and rental.days_left < 0
+                else None
             )
             rental.return_days_late = (
                 services.days_late(rental.due_at, requested_at=rental.return_requested_at)
@@ -58,10 +70,6 @@ class MyRentalsView(LoginRequiredMixin, TemplateView):
                 and rental.return_requested_at
                 else None
             )
-            if rental.status in services.ACTIVE_STATUSES:
-                active_rentals.append(rental)
-            else:
-                past_rentals.append(rental)
 
         details_template = "returns/rental_details.html"
         try:
@@ -321,8 +329,9 @@ class RentalPhotoView(LoginRequiredMixin, View):
 
     def get(self, request, pk):
         photo = get_object_or_404(
-            models.Photo.objects.filter(rental__isnull=False).select_related("rental"), pk=pk
+            models.Photo.objects.filter(rental__isnull=False,purged_at__isnull=True,).select_related("rental"),
+            pk=pk,
         )
-        if not request.user.is_staff and photo.rental.member_id != request.user.pk:
+        if (not request.user.is_staff and photo.rental.member_id != request.user.pk):
             raise Http404
         return private_file_response(photo.image)
