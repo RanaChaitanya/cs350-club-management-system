@@ -1,0 +1,21 @@
+# Machine-specific files and version control
+.git
+.venv
+.vscode
+.DS_Store
+notes
+
+# Python and test artifacts
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Local settings and application data
+**/.env
+**/.env.*
+db.sqlite3*
+media
+staticfiles
