@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block title %}Check-in | Club Equipment{% endblock %}
+
+{% block content %}
+<h1 class="page-title mb-4">
+    {% if direct_return %}
+        Direct Return
+    {% else %}
+        Check-in
+    {% endif %}
+</h1>
+
+<section class="app-card p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+        <div>
+            <h2 class="h5 mb-1">{{ rental.item.name }}</h2>
+            <p class="text-secondary mb-1"> {{ rental.item.unique_number }} </p>
+        </div>
+        {% include "components/status_badge.html" with status=rental.item.status %}
+    </div>
+
+    <p class="mb-1">
+        {{ rental.member.name }}
+        ({{ rental.member.user_id }})
+    </p>
+
+    <p class="mb-1"> Due: {{ rental.due_at|date:"Y-m-d H:i" }} </p>
+
+    {% if not direct_return %}
+        <p class="mb-1">
+            Return requested:
+            {{ rental.return_requested_at|date:"Y-m-d H:i" }}
+        </p>
+    {% endif %}
+
+    {% if late_days != None %}
+        {% if late_days %}
+            <p class="text-danger mb-1"> {{ late_days }} day{{ late_days|pluralize }} late </p>
+        {% else %}
+            <p class="text-success mb-1">On time</p>
+        {% endif %}
+    {% endif %}
+
+    {% if rental.return_condition_note %}
+        <hr>
+        <p class="fw-semibold mb-1">Member's Condition Note</p>
+        <p class="mb-0 text-break"> {{ rental.return_condition_note }} </p>
+    {% endif %}
+
+    {% if return_photos %}
+        <p class="fw-semibold mt-3 mb-2">Return Request Photos</p>
+        <div class="d-flex flex-wrap gap-2">
+            {% for photo in return_photos %}
+                {% url 'rentals:photo' photo.pk as photo_url %}
+                <a href="{{ photo_url }}" target="_blank" rel="noopener">
+                    <img src="{{ photo_url }}"
+                        class="img-thumbnail object-fit-cover"
+                        width="96"
+                        height="96"
+                        alt="Return request photo {{ forloop.counter }}">
+                </a>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+</section>
+
+<form method="post" enctype="multipart/form-data" class="app-card p-3 p-md-4">
+    {% csrf_token %}
+    {{ form.version }}
+    {{ form.version.errors }}
+
+    {% if form.non_field_errors %}
+        <div class="alert alert-danger" role="alert"> {{ form.non_field_errors }} </div>
+    {% endif %}
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <h2 class="h5 mb-3">Handover Photos</h2>
+
+            <div class="d-flex flex-wrap gap-2">
+                {% for photo in handover_photos %}
+                    {% url 'rentals:photo' photo.pk as photo_url %}
+                    <a href="{{ photo_url }}" target="_blank" rel="noopener">
+                        <img src="{{ photo_url }}"
+                            class="img-thumbnail object-fit-cover"
+                            width="120"
+                            height="120"
+                            alt="Handover photo {{ forloop.counter }}">
+                    </a>
+                {% empty %}
+                    <p class="text-secondary small">
+                        No handover photos available.
+                    </p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <h2 class="h5 mb-3">Check-in Photos</h2>
+
+            {% include "components/photo_input.html" with photo_id="check-in-photos" min_photos=1 %}
+
+            {{ form.photos.errors }}
+        </div>
+
+    </div>
+
+    <hr>
+
+    <fieldset class="mb-4">
+        <legend class="h5 mb-3">Parts Checklist</legend>
+
+        {% for part, present, note in form.checklist_rows %}
+
+            <div class="row g-2 align-items-center mb-3">
+                <div class="col-sm-6">
+                    <div class="form-check">
+                        {{ present }}
+                        <label class="form-check-label" for="{{ present.id_for_label }}">
+                            {{ present.label }}
+                        </label>
+                    </div>
+
+                    <div class="small text-secondary ms-4">
+                        At handover:
+                        {% if part.is_present %}
+                            Present
+                        {% else %}
+                            Missing
+                        {% endif %}
+
+                        {% if part.note %}
+                            — {{ part.note }}
+                        {% endif %}
+                    </div>
+
+                    {{ present.errors }}
+
+                </div>
+
+                <div class="col-sm-6">
+                    {{ note }}
+                    {{ note.errors }}
+                </div>
+
+            </div>
+
+        {% empty %}
+            <p class="text-secondary"> No parts were recorded at handover. </p>
+        {% endfor %}
+    </fieldset>
+    <hr>
+
+    <fieldset class="mb-4">
+        <legend class="h5 mb-3">Check-in Result</legend>
+
+        {% for option in form.result %}
+            <div class="mb-2"> {{ option }} </div>
+        {% endfor %}
+
+        {{ form.result.errors }}
+    </fieldset>
+
+    <div class="mb-4">
+        <label class="form-label" for="{{ form.note.id_for_label }}"> Condition Note </label>
+
+        {{ form.note }}
+        {{ form.note.errors }}
+
+        <div class="form-text"> Required if the item is damaged or missing parts.</div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-end gap-2">
+        <a href="{% url 'returns:check_in' %}" class="btn btn-outline-secondary"> Cancel </a>
+        <button type="button"
+                class="btn btn-primary"
+                data-bs-toggle="modal"
+                data-bs-target="#confirmCheckIn">
+            Complete Check-in
+        </button>
+    </div>
+
+    <div class="modal fade"
+        id="confirmCheckIn"
+        tabindex="-1"
+        aria-labelledby="confirmCheckInTitle"
+        aria-describedby="confirmCheckInDescription"
+        aria-hidden="true">
+
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="confirmCheckInTitle"> Complete check-in? </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"> </button>
+                </div>
+                <div class="modal-body" id="confirmCheckInDescription">
+                    This will mark the rental as Returned.
+                    The item status will depend on the inspection result.
+                    This action cannot be undone.
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"> Cancel </button>
+                    <button type="submit" class="btn btn-primary" data-bs-dismiss="modal"> Confirm Check-in </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</form>
+
+{% endblock %}

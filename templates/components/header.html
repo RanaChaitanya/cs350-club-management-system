@@ -7,14 +7,14 @@
                     class="app-nav-link {% if active_nav == 'items' %}is-active{% endif %}"
                     {% if active_nav == 'items' %}aria-current="page"{% endif %}> Items </a>
 
+                <a href="{% url 'rentals:my_rentals' %}"
+                    class="app-nav-link {% if active_nav == 'rentals' %}is-active{% endif %}"
+                    {% if active_nav == 'rentals' %}aria-current="page"{% endif %}> My Rentals </a>
+
                 {% if user.is_staff %}
                     <a href="{% url 'core:manage' %}"
                     class="app-nav-link {% if active_nav == 'manage' %}is-active{% endif %}"
                     {% if active_nav == 'manage' %}aria-current="page"{% endif %}> Manage </a>
-                {% else %}
-                    <a href="{% url 'rentals:my_rentals' %}"
-                    class="app-nav-link {% if active_nav == 'rentals' %}is-active{% endif %}"
-                    {% if active_nav == 'rentals' %}aria-current="page"{% endif %}> My Rentals </a>
                 {% endif %}
 
                 <a href="{% url 'accounts:my_page' %}"

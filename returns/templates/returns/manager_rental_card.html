@@ -1,0 +1,112 @@
+<article class="app-card p-3">
+    <header class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <h3 class="h5 mb-1">
+                {{ rental.item.name }}
+            </h3>
+
+            <div class="small text-secondary">
+                {{ rental.item.unique_number }}
+                · Rental #{{ rental.pk }}
+            </div>
+        </div>
+
+        {% include "rentals/includes/rental_status_badge.html" with status=rental.status only %}
+
+    </header>
+
+    <div class="mb-1">
+        <strong>Member:</strong>
+        {{ rental.member.name }}
+        ({{ rental.member.user_id }})
+    </div>
+
+    <div class="small text-secondary mb-1">
+        Requested: {{ rental.requested_at|date:"Y-m-d H:i" }}
+    </div>
+
+    {% if rental.due_at %}
+        <div class="small text-secondary">
+            Due: {{ rental.due_at|date:"Y-m-d H:i" }}
+        </div>
+    {% endif %}
+
+    {% if rental.status == "Lost" %}
+        {% if rental.lost_settled_at %}
+            <div class="small text-success mt-2">
+                Settlement completed
+            </div>
+        {% else %}
+            <div class="small text-danger mt-2">
+                Settlement pending
+            </div>
+        {% endif %}
+    {% endif %}
+
+    <details class="mt-3">
+        <summary>Rental details</summary>
+        <dl class="row mt-3 mb-0">
+
+            {% if rental.purpose_note %}
+                <dt class="col-sm-4">Purpose</dt>
+                <dd class="col-sm-8 text-break">
+                    {{ rental.purpose_note }}
+                </dd>
+            {% endif %}
+
+            {% if rental.approved_at %}
+                <dt class="col-sm-4">Approved at</dt>
+                <dd class="col-sm-8">
+                    {{ rental.approved_at|date:"Y-m-d H:i" }}
+                </dd>
+            {% endif %}
+
+            {% if rental.handed_over_at %}
+                <dt class="col-sm-4">Handed over at</dt>
+                <dd class="col-sm-8">
+                    {{ rental.handed_over_at|date:"Y-m-d H:i" }}
+                </dd>
+            {% endif %}
+
+            {% if rental.rejection_reason %}
+                <dt class="col-sm-4">Rejection reason</dt>
+                <dd class="col-sm-8 text-break">
+                    {{ rental.rejection_reason }}
+                </dd>
+            {% endif %}
+
+            {% if rental.lost_settled_at %}
+                <dt class="col-sm-4">Settled by</dt>
+                <dd class="col-sm-8">
+                    {{ rental.lost_settled_by.name|default:"Not recorded" }}
+                </dd>
+                <dt class="col-sm-4">Settlement note</dt>
+                <dd class="col-sm-8 text-break">
+                    {{ rental.lost_settlement_note|default:"—" }}
+                </dd>
+            {% endif %}
+        </dl>
+
+        {% if rental.handover_photos %}
+            <h4 class="h6 mt-3 mb-2">
+                Handover photos
+            </h4>
+            <div class="d-flex flex-wrap gap-2">
+                {% for photo in rental.handover_photos %}
+                    {% url 'rentals:photo' photo.pk as photo_url %}
+                    <a href="{{ photo_url }}" target="_blank" rel="noopener">
+                        <img src="{{ photo_url }}"
+                            class="img-thumbnail object-fit-cover"
+                            width="96"
+                            height="96"
+                            loading="lazy"
+                            alt="Handover photo {{ forloop.counter }}">
+                    </a>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% include "returns/rental_details.html" with show_audit=True %}
+
+    </details>
+</article>

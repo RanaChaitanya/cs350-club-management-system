@@ -33,6 +33,10 @@
       </div>
     {% endfor %}
 
+    {% if rental_restriction_reason and active_nav != "profile" %}
+      {% include "returns/restriction_status.html" %}
+    {% endif %}
+
     {% block content %}{% endblock %}
   </main>
 
