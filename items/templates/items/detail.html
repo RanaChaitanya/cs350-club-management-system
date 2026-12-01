@@ -1,7 +1,120 @@
 {% extends "base.html" %}
+{% load i18n %}
 
-{% block title %}Item Details | Club Equipment{% endblock %}
+{% block title %}{{ item.name }} ({{ item.unique_number }}){% endblock %}
 
 {% block content %}
-    <h1 class="page-title mb-4">{{ item.name }}</h1>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <a href="{% url 'items:list' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>{% translate "Back to list" %}
+  </a>
+    {% if is_manager and is_on_loan %}
+    <div>
+        <a href="{% url 'returns:overdue' %}" class="btn btn-outline-warning btn-sm">
+        <i class="bi bi-exclamation-circle me-1"></i>{% translate "Overdue list" %}
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="card shadow-sm mb-3">
+  {% if photos %}
+    {% with primary=photos.0 %}
+      <img
+        src="{% url 'items:photo' primary.pk %}"
+        alt="{{ item.name }}"
+        class="card-img-top object-fit-contain bg-light"
+        style="max-height: 340px;"
+      >
+    {% endwith %}
+    {% if photos|length > 1 %}
+      <div class="d-flex gap-2 p-2 border-top bg-light overflow-auto">
+        {% for photo in photos %}
+          <a href="{% url 'items:photo' photo.pk %}" target="_blank" rel="noopener">
+            <img
+              src="{% url 'items:photo' photo.pk %}"
+              alt="{{ item.name }}"
+              class="rounded border object-fit-cover"
+              style="width: 64px; height: 64px;"
+            >
+          </a>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="bg-light text-muted d-flex align-items-center justify-content-center" style="height: 200px;">
+      <i class="bi bi-camera fs-1" aria-hidden="true"></i>
+    </div>
+  {% endif %}
+
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+      <div>
+        <h1 class="h4 mb-1">{{ item.name }}</h1>
+        <p class="text-muted mb-0">{{ item.unique_number }} &middot; {{ item.type }}</p>
+      </div>
+      {% include "components/status_badge.html" with status=item.status %}
+    </div>
+
+    <dl class="row mb-0">
+      <dt class="col-4 col-sm-3 text-muted">{% translate "Unique number" %}</dt>
+      <dd class="col-8 col-sm-9 fw-semibold">{{ item.unique_number }}</dd>
+
+      <dt class="col-4 col-sm-3 text-muted">{% translate "Type" %}</dt>
+      <dd class="col-8 col-sm-9">{{ item.type }}</dd>
+
+      <dt class="col-4 col-sm-3 text-muted">{% translate "Storage" %}</dt>
+      <dd class="col-8 col-sm-9">
+        {% if item.storage_location %}{{ item.storage_location }}{% else %}-{% endif %}
+      </dd>
+
+      {% if due_date %}
+        <dt class="col-4 col-sm-3 text-muted">{% translate "Due date" %}</dt>
+        <dd class="col-8 col-sm-9 fw-semibold">{{ due_date|date:"Y-m-d H:i" }}</dd>
+      {% endif %}
+
+      <dt class="col-4 col-sm-3 text-muted">{% translate "Parts" %}</dt>
+      <dd class="col-8 col-sm-9">
+        <ul class="list-unstyled mb-0">
+          {% for part in parts %}
+            <li>{{ part.name }} &times; {{ part.quantity }}</li>
+          {% endfor %}
+        </ul>
+      </dd>
+
+      {% if is_manager %}
+        {% if item.condition_note %}
+          <dt class="col-4 col-sm-3 text-muted">{% translate "Condition note" %}</dt>
+          <dd class="col-8 col-sm-9">{{ item.condition_note }}</dd>
+        {% endif %}
+
+        {% if item.unavailable_reason %}
+          <dt class="col-4 col-sm-3 text-danger">{% translate "Unavailable reason" %}</dt>
+          <dd class="col-8 col-sm-9 text-danger">{{ item.unavailable_reason }}</dd>
+        {% endif %}
+      {% endif %}
+    </dl>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    {% if is_available %}
+      {% if rental_restriction_reason %}
+        <button type="button" class="btn btn-secondary w-100" disabled>
+          {% translate "Request to rent (blocked)" %}
+        </button>
+        <p class="small text-danger mt-2 mb-0">{{ rental_restriction_reason }}</p>
+      {% else %}
+        {% include "rentals/request_form.html" with item=item %}
+      {% endif %}
+    {% else %}
+      <p class="text-muted mb-0">{% translate "This item can’t be requested right now." %}</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if is_manager %}
+  {% include "items/includes/history.html" %}
+{% endif %}
 {% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "QR label" %} &middot; {{ item.unique_number }}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .item-label-qr svg {
+    width: 100%;
+    height: auto;
+    max-width: 220px;
+  }
+
+  @media print {
+    .app-navbar,
+    .app-mobile-nav,
+    .no-print {
+      display: none !important;
+    }
+
+    .app-main {
+      margin: 0 !important;
+      padding: 0 !important;
+      max-width: none !important;
+    }
+
+    .item-label-card {
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 no-print">
+  <h1 class="h4 mb-0">{% translate "QR label" %}</h1>
+  <div class="d-flex gap-2">
+    <a href="{% url 'items:edit' item.pk %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>{% translate "Back" %}
+    </a>
+    <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+      <i class="bi bi-printer me-1"></i>{% translate "Print" %}
+    </button>
+  </div>
+</div>
+
+<div
+  class="card item-label-card mx-auto shadow-sm"
+  style="max-width: 360px;"
+  data-detail-url="{{ detail_url }}"
+>
+  <div class="card-body text-center">
+    <div class="item-label-qr mb-3">
+      {{ qr_svg|safe }}
+    </div>
+    <div class="fw-bold" style="font-size: 1.75rem;">{{ item.unique_number }}</div>
+    <div class="text-muted">{{ item.name }}</div>
+  </div>
+</div>
+{% endblock %}

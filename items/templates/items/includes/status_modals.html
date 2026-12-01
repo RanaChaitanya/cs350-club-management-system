@@ -1,0 +1,100 @@
+{% load i18n %}
+
+<div
+  class="modal fade"
+  id="markUnavailableModal"
+  tabindex="-1"
+  aria-labelledby="markUnavailableModalLabel"
+  aria-hidden="true"
+>
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{% url 'items:mark_unavailable' item.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="expected_status" value="{{ item.status }}">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="markUnavailableModalLabel">
+            {% translate "Mark item unavailable" %}
+          </h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">
+            {% translate "Members will not be able to request this item until a manager returns it to Available." %}
+          </p>
+          <div class="mb-0">
+            <label for="unavailable-reason" class="form-label">
+              {% translate "Reason" %} <span class="text-danger">*</span>
+            </label>
+            <textarea
+              id="unavailable-reason"
+              name="reason"
+              class="form-control"
+              rows="3"
+              maxlength="500"
+              required
+              placeholder="{% translate 'e.g. Damaged lens mount, sent for repair' %}"
+            ></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+            {% translate "Cancel" %}
+          </button>
+          <button type="submit" class="btn btn-danger">
+            {% translate "Confirm mark unavailable" %}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div
+  class="modal fade"
+  id="markAvailableModal"
+  tabindex="-1"
+  aria-labelledby="markAvailableModalLabel"
+  aria-hidden="true"
+>
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{% url 'items:mark_available' item.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="expected_status" value="{{ item.status }}">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="markAvailableModalLabel">
+            {% translate "Return item to Available" %}
+          </h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">
+            {% translate "Confirm that this item has been repaired or recovered and is ready for lending." %}
+          </p>
+          <div class="mb-0">
+            <label for="available-note" class="form-label">
+              {% translate "Note (optional)" %}
+            </label>
+            <textarea
+              id="available-note"
+              name="note"
+              class="form-control"
+              rows="2"
+              maxlength="400"
+              placeholder="{% translate 'e.g. Repaired and tested' %}"
+            ></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+            {% translate "Cancel" %}
+          </button>
+          <button type="submit" class="btn btn-success">
+            {% translate "Confirm return to Available" %}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

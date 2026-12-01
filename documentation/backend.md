@@ -74,6 +74,43 @@ For development outside Docker, Django reads `.env` if present and defaults to S
 - All data models live in core/models one module per entity. 
 - Added a base template with bootstrap imports, we can fill title and content fields(templates/base.html)
 
+### Items app
+
+Item registration, lookup, manager status changes, search/filter, and QR labels live in `items/`.
+
+Routes (`items/urls.py`, `app_name = "items"`):
+
+| Name | Path | Method | Who |
+|------|------|--------|-----|
+| `items:list` | `/items/` | GET | any logged-in user |
+| `items:detail` | `/items/<pk>/` | GET | any logged-in user |
+| `items:photo` | `/items/photos/<pk>/` | GET | any logged-in user |
+| `items:manage` | `/items/manage/` | GET | manager |
+| `items:create` | `/items/manage/new/` | GET, POST | manager |
+| `items:edit` | `/items/manage/<pk>/edit/` | GET, POST | manager |
+| `items:mark_unavailable` | `/items/manage/<pk>/unavailable/` | POST | manager |
+| `items:mark_available` | `/items/manage/<pk>/available/` | POST | manager |
+| `items:label` | `/items/manage/<pk>/label/` | GET | manager |
+
+Service functions (`items/services.py`; all re-check that the actor is a manager and run in a transaction):
+
+- `register_item(...)` — allocates the next `unique_number` (`PREFIX-NNN`, retried on collisions), creates parts and 1–5 registration photos, and writes the initial `StatusLog`.
+- `update_item(...)` — edits metadata/photos at any time; the parts list can only change when `has_active_rental(item)` is false.
+- `has_active_rental(item)` — true for rentals in `Approved`, `On Loan`, or `Return Requested`.
+- `mark_unavailable(...)` / `mark_available(...)` — the only item status transitions owned by this app (`Available → Unavailable` with a required reason, and back). They lock the item and reject a stale `expected_status`.
+
+Read-only queries live in `items/selectors.py`: `filter_items` (q/type/status + prefetched registration thumbnails), `item_types`, `due_date_for`, and `build_item_history` (managers only, merged item/rental/photo entries, oldest first).
+
+Photo rules:
+
+- Registration photos are private. Never expose a public media URL; serve them only through `items:photo`, which requires login and returns 404 for purged photos and rental photos.
+- Removing a registration photo sets `purged_at` (soft purge) instead of deleting the row or file, so item history keeps its reference.
+- New photos are written inside `atomic_with_files()`; a failure rolls back the rows and deletes any files already written.
+
+QR labels (`items:label`) generate an inline SVG with `segno` (error level M) encoding only the absolute item detail URL, and print via `window.print()` with the site header and bottom navigation hidden by print CSS.
+
+Run the checks for this app with `ruff check items` and `pytest items`.
+
 ### Hosted deployment notes
 -   Install requirements.txt only. Use a Python 3.12+ image.
 -   Configuration comes from environment variables listed in .env.example, for example DATABASE_URL=postgres://user:pass@db:5432/club.

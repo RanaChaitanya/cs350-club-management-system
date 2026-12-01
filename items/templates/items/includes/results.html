@@ -1,0 +1,91 @@
+{% load i18n %}
+
+{% if items %}
+  <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+    {% for item in items %}
+      <div class="col">
+        <a href="{% url 'items:detail' item.pk %}" class="card h-100 text-decoration-none text-body shadow-sm">
+          <div class="row g-0 align-items-center h-100">
+            <div class="col-4">
+              {% if item.registration_photos %}
+                {% with thumb=item.registration_photos.0 %}
+                  <img
+                    src="{% url 'items:photo' thumb.pk %}"
+                    alt="{{ item.name }}"
+                    class="img-fluid rounded-start object-fit-cover w-100"
+                    style="height: 112px;"
+                  >
+                {% endwith %}
+              {% else %}
+                <div
+                  class="bg-light d-flex align-items-center justify-content-center rounded-start text-muted"
+                  style="height: 112px;"
+                >
+                  <i class="bi bi-camera fs-2" aria-hidden="true"></i>
+                </div>
+              {% endif %}
+            </div>
+            <div class="col-8">
+              <div class="card-body py-2 px-3">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                  <h2 class="h6 card-title mb-0 text-truncate">{{ item.name }}</h2>
+                  {% include "components/status_badge.html" with status=item.status %}
+                </div>
+                <p class="card-text small text-muted mb-0">
+                  {{ item.unique_number }} &middot; {{ item.type }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if page_obj.has_other_pages %}
+    <nav aria-label="{% translate 'Equipment pagination' %}" class="mt-4">
+      <ul class="pagination justify-content-center mb-0">
+        {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a
+              class="page-link"
+              href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&type={{ selected_type|urlencode }}&status={{ selected_status|urlencode }}"
+              hx-get="{% url 'items:list' %}?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&type={{ selected_type|urlencode }}&status={{ selected_status|urlencode }}"
+              hx-target="#item-results"
+              hx-push-url="true"
+            >
+              {% translate "Previous" %}
+            </a>
+          </li>
+        {% endif %}
+
+        <li class="page-item disabled">
+          <span class="page-link">
+            {% blocktranslate with num=page_obj.number total=page_obj.paginator.num_pages %}
+              Page {{ num }} of {{ total }}
+            {% endblocktranslate %}
+          </span>
+        </li>
+
+        {% if page_obj.has_next %}
+          <li class="page-item">
+            <a
+              class="page-link"
+              href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&type={{ selected_type|urlencode }}&status={{ selected_status|urlencode }}"
+              hx-get="{% url 'items:list' %}?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&type={{ selected_type|urlencode }}&status={{ selected_status|urlencode }}"
+              hx-target="#item-results"
+              hx-push-url="true"
+            >
+              {% translate "Next" %}
+            </a>
+          </li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+{% else %}
+  <div class="card card-body text-center py-5 text-muted">
+    <i class="bi bi-search fs-1 mb-2" aria-hidden="true"></i>
+    <p class="mb-0">{% translate "No equipment matches your search or filters." %}</p>
+  </div>
+{% endif %}
