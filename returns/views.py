@@ -7,12 +7,18 @@ from django.views.generic import TemplateView
 from django.utils import timezone
 from rentals.services import days_late
 from django.db.models import Prefetch
+from django.core.paginator import Paginator
 
-from core.models import ItemStatus, Rental, RentalStatus, PhotoKind, Warning
+from core.models import Item, ItemStatus, Rental, RentalStatus, PhotoKind, Warning
 from core.permissions import ManagerRequiredMixin
 
 from . import services
-from .forms import CancelReturnRequestForm, ReturnRequestForm, CheckInForm, RejectReturnForm, WarningForm, MarkLostForm, LostSettlementForm
+from .forms import CancelReturnRequestForm, ReturnRequestForm, CheckInForm, RejectReturnForm, WarningForm, MarkLostForm, LostSettlementForm, RentalHistoryFilterForm
+from .history import (
+    attach_rental_history,
+    search_rental_history,
+    get_item_statistics,
+)
 
 class ReturnRequestView(LoginRequiredMixin, View):
     template_name = "returns/request.html"
@@ -173,6 +179,40 @@ class OverdueView(ManagerRequiredMixin, TemplateView):
 class RentalHistoryView(ManagerRequiredMixin, TemplateView):
     template_name = "returns/history.html"
     extra_context = {"active_nav": "manage"}
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        form = RentalHistoryFilterForm(self.request.GET)
+        rentals = Rental.objects.none()
+        statistics = Item.objects.none()
+
+        if form.is_valid():
+            filters = form.cleaned_data
+            rentals = search_rental_history(**filters,)
+
+            statistics = get_item_statistics(
+                start_date=filters["start_date"],
+                end_date=filters["end_date"],
+                item=filters["item"],
+            )
+
+        rental_page = Paginator(rentals, 10,).get_page(self.request.GET.get("page"))
+        statistics_page = Paginator(statistics, 20,).get_page(self.request.GET.get("stats_page"))
+        attach_rental_history(rental_page)
+
+        for item in statistics_page:
+            item.overdue_rate = (round(item.overdue_count / item.rental_count * 100, 1,)
+                if item.rental_count
+                else 0
+            )
+
+        context.update(
+            filter_form=form,
+            rental_page=rental_page,
+            statistics_page=statistics_page,
+        )
+
+        return context
 
 
 class CheckInDetailView(ManagerRequiredMixin, View):

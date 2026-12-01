@@ -129,12 +129,22 @@
         <li class="border-start ps-3 pb-2">
 
             <div class="fw-medium">
+                {% if show_audit and log.previous_status %}
+                    {{ log.previous_status }} →
+                {% endif %}
                 {{ log.new_status }}
             </div>
 
             <div class="small text-secondary">
                 {{ log.changed_at|date:"Y-m-d H:i" }}
             </div>
+
+            {% if show_audit %}
+                <div class="small text-secondary">
+                    Changed by:
+                    {{ log.changed_by.name|default:"System" }}
+                </div>
+            {% endif %}
 
             {% if log.reason %}
 
@@ -170,6 +180,12 @@
 
                 <strong>{{ warning.channel }}</strong>
                 · {{ warning.issued_at|date:"Y-m-d H:i" }}
+
+                {% if show_audit %}
+                    <div class="small text-secondary">
+                        Recorded by: {{ warning.issued_by.name }}
+                    </div>
+                {% endif %}
 
                 {% if warning.note %}
 

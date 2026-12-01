@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from core.models import CheckInResult
 
 from core.photos import PhotosField
-from core.models import WarningChannel
+from core.models import WarningChannel, RentalStatus
 
 class ReturnRequestForm(forms.Form):
     condition_note = forms.CharField(
@@ -160,3 +160,60 @@ class LostSettlementForm(forms.Form):
         }),
     )
     version = forms.IntegerField(min_value=1, widget=forms.HiddenInput,)
+
+
+class RentalHistoryFilterForm(forms.Form):
+    start_date = forms.DateField(
+        label="From",
+        required=False,
+        widget=forms.DateInput(attrs={
+            "class": "form-control",
+            "type": "date",
+        }),
+    )
+
+    end_date = forms.DateField(
+        label="To",
+        required=False,
+        widget=forms.DateInput(attrs={
+            "class": "form-control",
+            "type": "date",
+        }),
+    )
+
+    status = forms.ChoiceField(
+        required=False,
+        choices=[
+            ("", "All statuses"),
+            *RentalStatus.choices,
+        ],
+        widget=forms.Select(attrs={
+            "class": "form-select",
+        }),
+    )
+
+    member = forms.CharField(
+        required=False,
+        max_length=100,
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Name or user ID",
+        }),
+    )
+
+    item = forms.CharField(
+        required=False,
+        max_length=100,
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Name or item number",
+        }),
+    )
+
+    def clean(self):
+        data = super().clean()
+        start = data.get("start_date")
+        end = data.get("end_date")
+        if start and end and start > end:
+            self.add_error("end_date", "The end date must be on or after the start date.",)
+        return data
