@@ -82,3 +82,42 @@ For development outside Docker, Django reads `.env` if present and defaults to S
 -   Static files: python manage.py collectstatic into staticfiles/.
 -   Allow request bodies of at least 50 MB (5 photos × 10 MB) in the reverse proxy.
 -   Behind an HTTPS proxy set BEHIND_HTTPS_PROXY=True, ALLOWED_HOSTS and CSRF_TRUSTED_ORIGINS.
+
+### Run the HTTPS stack with Docker Compose
+
+From the repository root, create `.env.production` on the deployment machine. Set `CLUB_DOMAIN` to the public hostname without `https://`. Generate each secret separately with `openssl rand -hex 32` and replace the placeholders below. The hex database password can be inserted directly into `DATABASE_URL`.
+
+```dotenv
+CLUB_DOMAIN=club.example.org
+CLUB_PROD_SECRET_KEY=replace-with-generated-secret
+CLUB_PROD_DB_PASSWORD=replace-with-generated-password
+```
+
+For a local test, use `CLUB_DOMAIN=localhost` and add `CLUB_BIND_IP=127.0.0.1`. Caddy will issue a local certificate and redirect HTTP to HTTPS. For public hosting, point the domain's DNS at the server and allow inbound TCP ports `80` and `443`. Caddy will obtain and renew the public certificate. The host needs both ports available.
+
+```sh
+dc() {
+  docker compose --env-file .env.production -p club-production \
+    -f compose.yaml -f compose.production.yaml "$@"
+}
+dc config --quiet
+dc up --build -d
+dc ps -a
+dc logs --tail=50 migrate web scheduler caddy
+dc exec web python manage.py createsuperuser
+```
+
+Use the same Compose project name on subsequent deployments so the database and photo volumes are reused. The `migrate` service exits with code `0` after applying migrations and collecting static files. Caddy serves the collected files through its read-only volume mount and forwards app requests to Gunicorn. Private photos stay in the web service's media volume, and Django checks access to them. Run `createsuperuser` once for a new database.
+
+For a local HTTPS check, copy Caddy's public root certificate and use it with `curl`:
+
+```sh
+ca_file=$(mktemp)
+dc exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$ca_file"
+curl -I http://localhost/accounts/login/
+curl --cacert "$ca_file" -fsS -o /dev/null -w '%{http_code}\n' https://localhost/accounts/login/
+curl --cacert "$ca_file" -fsS -o /dev/null -w '%{http_code}\n' https://localhost/static/css/app.css
+rm "$ca_file"
+```
+
+Expect an HTTPS redirect and two `200` responses. If Caddy has just started, check its logs for certificate issuance before retrying. On the public server, use your domain and omit `--cacert`. Sign in and verify that an authorized user can see a handover photo and that a signed-out visitor cannot fetch it directly. Back up PostgreSQL and the photo volume together before moving an existing deployment or upgrading it.
