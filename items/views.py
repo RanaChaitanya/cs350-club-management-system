@@ -1,7 +1,9 @@
+import segno
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views import View
@@ -323,4 +325,22 @@ class MarkAvailableView(ManagerRequiredMixin, View):
 
 
 class ItemLabelView(ManagerRequiredMixin, TemplateView):
+    """Printable QR label for one item (FR-EXT-02)."""
+
     template_name = "items/label.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        item = get_object_or_404(Item, pk=self.kwargs["pk"])
+        detail_url = self.request.build_absolute_uri(
+            reverse("items:detail", args=[item.pk])
+        )
+        context.update(
+            {
+                "active_nav": "manage",
+                "item": item,
+                "detail_url": detail_url,
+                "qr_svg": segno.make(detail_url, error="m").svg_inline(),
+            }
+        )
+        return context
