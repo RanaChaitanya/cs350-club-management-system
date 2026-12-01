@@ -3,21 +3,51 @@
 2.  python>=3.12
 3.  bootstrap 5 for ui
 4.  htmx for html templates
-### What already has been done
-1. Backend skeleton
+### Run locally with Docker Compose
 
-### What has to be done
-- After creating the database and schema:
-    - updating the config/settings.py file with the database URL
-        This needs to change( for development purposes probably everyone will have to set it themselves, with a docker container ready we should be able to have one setup working for everyone)
-        ```python
-        DATABASES = {
-            'default': {
-                    'ENGINE': 'django.db.backends.sqlite3',
-                    'NAME': BASE_DIR / 'db.sqlite3',
-                }
-            }
-        ```
+Start Docker Desktop (or a Docker Engine with Compose) and run these commands from the repository root.
+
+```sh
+docker compose up --build -d
+docker compose ps -a
+docker compose exec web python manage.py createsuperuser
+```
+
+The first launch builds the Django image and starts PostgreSQL. Once the database accepts connections, `migrate` applies the Django migrations and exits with code `0`. The `web` and `scheduler` services then start from the same Django image. In `docker compose ps -a`, expect `db` to be healthy, `migrate` to show `Exited (0)`, and `web` and `scheduler` to be running.
+
+The database starts empty. Run `createsuperuser` once and enter a user ID, name, and password. In this project, that command creates the first club manager. Open [the local login page](http://localhost:8000/accounts/login/), sign in, and open **Manage**. If your Mac's port 8000 is occupied, set `CLUB_WEB_PORT=8001` when you run `docker compose up --build -d` and open `http://localhost:8001/accounts/login/`.
+
+Compose uses PostgreSQL on its private network and publishes Django on your computer's loopback interface. The Compose defaults are for local development. Django's development server serves CSS and JavaScript. The `postgres_data` volume stores accounts, rentals, and other database records. The `media_data` volume stores private uploads at `MEDIA_ROOT`, where Django can retrieve them through permission-checked views.
+
+### Verify the local stack
+
+```sh
+docker compose logs migrate scheduler
+docker compose exec web python manage.py shell -c 'from django.db import connection; connection.ensure_connection(); print(connection.vendor)'
+curl --fail --silent --show-error --output /dev/null http://localhost:8000/static/css/app.css
+```
+
+The migration and scheduler logs should show successful startup, with `rentals.jobs.expire_pickups` registered by the scheduler. The Django shell should print `postgresql`. The CSS request should succeed. Substitute your web port if you changed it.
+
+To verify persistence, write a test marker to the media volume, recreate the containers, and check the marker and the manager account.
+
+```sh
+docker compose exec web sh -c 'printf "compose-media-ok\n" > "$MEDIA_ROOT/.compose-smoke-test"'
+docker compose down
+docker compose up --build -d
+docker compose exec web sh -c 'cat "$MEDIA_ROOT/.compose-smoke-test"'
+docker compose exec web sh -c 'rm "$MEDIA_ROOT/.compose-smoke-test"'
+```
+
+Expect `compose-media-ok` and log in again with the manager account you created before. `docker compose down` removes the containers and retains the named volumes. If you used a different web port, use the same `CLUB_WEB_PORT` value when starting again.
+
+Run the pickup expiry tests and the PostgreSQL approval race test in a temporary container if you want to verify those behaviors as well.
+
+```sh
+docker compose run --rm web sh -ec 'python -m pip install --no-cache-dir -r requirements-dev.txt && python -m pytest -q rentals/tests/test_jobs.py rentals/tests/test_concurrency.py'
+```
+
+For development outside Docker, Django reads `.env` if present and defaults to SQLite when `DATABASE_URL` is empty. See [`.env.example`](../.env.example) for the supported settings.
 
 ### Backend guide
 - User manager status checking helpers and mixins in core/permissions.py. Anonymous users are redirected to the login page, members get 403.
@@ -44,7 +74,7 @@
 - All data models live in core/models one module per entity. 
 - Added a base template with bootstrap imports, we can fill title and content fields(templates/base.html)
 
-### Notes for docker setup
+### Hosted deployment notes
 -   Install requirements.txt only. Use a Python 3.12+ image.
 -   Configuration comes from environment variables listed in .env.example, for example DATABASE_URL=postgres://user:pass@db:5432/club.
 -   Web: gunicorn config.wsgi. Scheduler: a second container from the same image running python manage.py scheduler.
