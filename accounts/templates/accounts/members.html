@@ -3,5 +3,134 @@
 {% block title %}Members & Invitations | Club Equipment{% endblock %}
 
 {% block content %}
-    <h1 class="page-title mb-4">Members & Invitations</h1>
+<h1 class="page-title mb-4">Members & Invitations</h1>
+
+<div class="row g-4">
+    <div class="col-12 col-lg-4">
+        <div class="app-card p-4">
+            <h2 class="h5 mb-3">Issue an invitation</h2>
+            <form method="post" action="{% url 'accounts:members' %}" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label for="id_note" class="form-label">Note</label>
+                    <input
+                        type="text"
+                        name="note"
+                        id="id_note"
+                        class="form-control{% if form.note.errors %} is-invalid{% endif %}"
+                        value="{{ form.note.value|default_if_none:'' }}"
+                        maxlength="100"
+                        placeholder="Optional label"
+                    >
+                    {% for error in form.note.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_expires_at" class="form-label">Expires at</label>
+                    {{ form.expires_at }}
+                    {% for error in form.expires_at.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">Create invitation</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-8">
+        <div class="app-card p-4 mb-4">
+            <h2 class="h5 mb-3">Invitations</h2>
+            {% if invitations %}
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col">Code</th>
+                                <th scope="col">Note</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Issued by</th>
+                                <th scope="col">Expires</th>
+                                <th scope="col">Used by</th>
+                                <th scope="col"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for invitation in invitations %}
+                                <tr>
+                                    <td><code>{{ invitation.code }}</code></td>
+                                    <td>{{ invitation.note|default:"—" }}</td>
+                                    <td>
+                                        {% if invitation.status == "Unused" and invitation.expires_at < now %}
+                                            <span class="badge text-bg-secondary">Expired</span>
+                                        {% elif invitation.status == "Unused" %}
+                                            <span class="badge text-bg-success">Unused</span>
+                                        {% elif invitation.status == "Used" %}
+                                            <span class="badge text-bg-primary">Used</span>
+                                        {% elif invitation.status == "Expired" %}
+                                            <span class="badge text-bg-secondary">Expired</span>
+                                        {% else %}
+                                            <span class="badge text-bg-danger">Cancelled</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ invitation.issued_by.user_id }}</td>
+                                    <td>{{ invitation.expires_at|date:"Y-m-d H:i" }}</td>
+                                    <td>{{ invitation.used_by.user_id|default:"—" }}</td>
+                                    <td class="text-end">
+                                        {% if invitation.status == "Unused" and invitation.expires_at >= now %}
+                                            <form method="post" action="{% url 'accounts:invitation_cancel' invitation.code %}">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                                            </form>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-secondary mb-0">No invitations have been issued yet.</p>
+            {% endif %}
+        </div>
+
+        <div class="app-card p-4">
+            <h2 class="h5 mb-3">Members</h2>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">User ID</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Contact</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for member in members %}
+                            <tr>
+                                <td>{{ member.user_id }}</td>
+                                <td>{{ member.name }}</td>
+                                <td>{{ member.role }}</td>
+                                <td>{{ member.contact_number|default:"—" }}</td>
+                                <td>
+                                    {% if member.is_active %}
+                                        <span class="badge text-bg-success">Active</span>
+                                    {% else %}
+                                        <span class="badge text-bg-secondary">Inactive</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" class="text-secondary">No members yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}

@@ -3,7 +3,116 @@
 {% block title %}Sign up | Club Equipment{% endblock %}
 
 {% block content %}
-    <h1 class="page-title mb-4">Sign up</h1>
-    <!-- TODO: implement signup form -->
-    <p class="text-secondary">Registration is not available yet.</p>
+<div class="row justify-content-center">
+    <div class="col-12 col-md-7 col-lg-5">
+        <div class="app-card p-4">
+            <h1 class="page-title mb-2">Sign up</h1>
+            <p class="text-secondary small mb-4">
+                Enter the invitation code a club manager gave you. Each code can be used once.
+            </p>
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label for="id_code" class="form-label">Invitation code</label>
+                    <input
+                        type="text"
+                        name="code"
+                        id="id_code"
+                        class="form-control{% if form.code.errors %} is-invalid{% endif %}"
+                        value="{{ form.code.value|default_if_none:'' }}"
+                        maxlength="8"
+                        autocomplete="off"
+                        autocapitalize="characters"
+                        required
+                        autofocus
+                    >
+                    {% for error in form.code.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_user_id" class="form-label">User ID</label>
+                    <input
+                        type="text"
+                        name="user_id"
+                        id="id_user_id"
+                        class="form-control{% if form.user_id.errors %} is-invalid{% endif %}"
+                        value="{{ form.user_id.value|default_if_none:'' }}"
+                        maxlength="50"
+                        autocomplete="username"
+                        required
+                    >
+                    {% for error in form.user_id.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_name" class="form-label">Name</label>
+                    <input
+                        type="text"
+                        name="name"
+                        id="id_name"
+                        class="form-control{% if form.name.errors %} is-invalid{% endif %}"
+                        value="{{ form.name.value|default_if_none:'' }}"
+                        maxlength="100"
+                        autocomplete="name"
+                        required
+                    >
+                    {% for error in form.name.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_contact_number" class="form-label">
+                        Contact number <span class="text-secondary small">(optional)</span>
+                    </label>
+                    <input
+                        type="text"
+                        name="contact_number"
+                        id="id_contact_number"
+                        class="form-control{% if form.contact_number.errors %} is-invalid{% endif %}"
+                        value="{{ form.contact_number.value|default_if_none:'' }}"
+                        maxlength="20"
+                        autocomplete="tel"
+                    >
+                    {% for error in form.contact_number.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_password1" class="form-label">Password</label>
+                    <input
+                        type="password"
+                        name="password1"
+                        id="id_password1"
+                        class="form-control{% if form.password1.errors %} is-invalid{% endif %}"
+                        autocomplete="new-password"
+                        required
+                    >
+                    {% for error in form.password1.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="mb-4">
+                    <label for="id_password2" class="form-label">Confirm password</label>
+                    <input
+                        type="password"
+                        name="password2"
+                        id="id_password2"
+                        class="form-control{% if form.password2.errors %} is-invalid{% endif %}"
+                        autocomplete="new-password"
+                        required
+                    >
+                    {% for error in form.password2.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">Create account</button>
+            </form>
+
+            <p class="text-secondary small mt-3 mb-0">
+                Already have an account? <a href="{% url 'accounts:login' %}">Log in</a>.
+            </p>
+        </div>
+    </div>
+</div>
 {% endblock %}
