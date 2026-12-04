@@ -15,7 +15,7 @@ docker compose exec web python manage.py createsuperuser
 
 The first launch builds the Django image and starts PostgreSQL. Once the database accepts connections, `migrate` applies the Django migrations and exits with code `0`. The `web` and `scheduler` services then start from the same Django image. In `docker compose ps -a`, expect `db` to be healthy, `migrate` to show `Exited (0)`, and `web` and `scheduler` to be running.
 
-The database starts empty. Run `createsuperuser` once and enter a user ID, name, and password. In this project, that command creates the first club manager. Open [the local login page](http://localhost:8000/accounts/login/), sign in, and open **Manage**. If your Mac's port 8000 is occupied, set `CLUB_WEB_PORT=8001` when you run `docker compose up --build -d` and open `http://localhost:8001/accounts/login/`.
+The database starts empty. Open [the setup page](http://localhost:8000/setup/) and create the club name and the first manager account. In this project, that first-run page creates the first club manager. Afterwards open [the local login page](http://localhost:8000/accounts/login/), sign in, and open **Manage**. If your Mac's port 8000 is occupied, set `CLUB_WEB_PORT=8001` when you run `docker compose up --build -d` and open `http://localhost:8001/setup/`.
 
 Compose uses PostgreSQL on its private network and publishes Django on your computer's loopback interface. The Compose defaults are for local development. Django's development server serves CSS and JavaScript. The `postgres_data` volume stores accounts, rentals, and other database records. The `media_data` volume stores private uploads at `MEDIA_ROOT`, where Django can retrieve them through permission-checked views.
 
@@ -141,10 +141,11 @@ dc config --quiet
 dc up --build -d
 dc ps -a
 dc logs --tail=50 migrate web scheduler caddy
-dc exec web python manage.py createsuperuser
 ```
 
-Use the same Compose project name on subsequent deployments so the database and photo volumes are reused. The `migrate` service exits with code `0` after applying migrations and collecting static files. Caddy serves the collected files through its read-only volume mount and forwards app requests to Gunicorn. Private photos stay in the web service's media volume, and Django checks access to them. Run `createsuperuser` once for a new database.
+Then open `https://$CLUB_DOMAIN/setup/` and create the club name and first manager account. The setup page is available only until the club exists.
+
+Use the same Compose project name on subsequent deployments so the database and photo volumes are reused. The `migrate` service exits with code `0` after applying migrations and collecting static files. Caddy serves the collected files through its read-only volume mount and forwards app requests to Gunicorn. Private photos stay in the web service's media volume, and Django checks access to them. Complete the first-run setup once for a new database.
 
 For a local HTTPS check, copy Caddy's public root certificate and use it with `curl`:
 
