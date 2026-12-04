@@ -14,6 +14,7 @@ from .choices import (
     RoleType,
     WarningChannel,
 )
+from .club import Club
 from .invitation import Invitation
 from .item import Item, ItemPart
 from .member import Member
@@ -25,6 +26,7 @@ from .warning import Warning
 
 __all__ = [
     # Models
+    "Club",
     "Invitation",
     "Item",
     "ItemPart",

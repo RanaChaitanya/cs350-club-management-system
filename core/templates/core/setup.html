@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Set up your club | Club Equipment{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+        <div class="app-card p-4">
+            <h1 class="page-title mb-2">Set up your club</h1>
+            <p class="text-secondary small mb-4">
+                Name your club and create its first manager account. This page is available only
+                once; afterwards members join with an invitation code from a manager.
+            </p>
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label for="id_club_name" class="form-label">Club name</label>
+                    <input
+                        type="text"
+                        name="club_name"
+                        id="id_club_name"
+                        class="form-control{% if form.club_name.errors %} is-invalid{% endif %}"
+                        value="{{ form.club_name.value|default_if_none:'' }}"
+                        maxlength="100"
+                        placeholder="Example Club"
+                        required
+                        autofocus
+                    >
+                    {% for error in form.club_name.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <hr class="my-4">
+
+                <h2 class="h6 text-secondary mb-3">First manager account</h2>
+
+                <div class="mb-3">
+                    <label for="id_user_id" class="form-label">Manager user ID</label>
+                    <input
+                        type="text"
+                        name="user_id"
+                        id="id_user_id"
+                        class="form-control{% if form.user_id.errors %} is-invalid{% endif %}"
+                        value="{{ form.user_id.value|default_if_none:'' }}"
+                        maxlength="50"
+                        autocomplete="username"
+                        required
+                    >
+                    {% for error in form.user_id.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_name" class="form-label">Manager name</label>
+                    <input
+                        type="text"
+                        name="name"
+                        id="id_name"
+                        class="form-control{% if form.name.errors %} is-invalid{% endif %}"
+                        value="{{ form.name.value|default_if_none:'' }}"
+                        maxlength="100"
+                        autocomplete="name"
+                        required
+                    >
+                    {% for error in form.name.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_contact_number" class="form-label">
+                        Contact number <span class="text-secondary small">(optional)</span>
+                    </label>
+                    <input
+                        type="text"
+                        name="contact_number"
+                        id="id_contact_number"
+                        class="form-control{% if form.contact_number.errors %} is-invalid{% endif %}"
+                        value="{{ form.contact_number.value|default_if_none:'' }}"
+                        maxlength="20"
+                        autocomplete="tel"
+                    >
+                    {% for error in form.contact_number.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="id_password1" class="form-label">Password</label>
+                    <input
+                        type="password"
+                        name="password1"
+                        id="id_password1"
+                        class="form-control{% if form.password1.errors %} is-invalid{% endif %}"
+                        autocomplete="new-password"
+                        required
+                    >
+                    {% for error in form.password1.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="mb-4">
+                    <label for="id_password2" class="form-label">Confirm password</label>
+                    <input
+                        type="password"
+                        name="password2"
+                        id="id_password2"
+                        class="form-control{% if form.password2.errors %} is-invalid{% endif %}"
+                        autocomplete="new-password"
+                        required
+                    >
+                    {% for error in form.password2.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">Create club</button>
+            </form>
+
+            <p class="text-secondary small mt-3 mb-0">
+                Already set up? <a href="{% url 'accounts:login' %}">Log in</a>.
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

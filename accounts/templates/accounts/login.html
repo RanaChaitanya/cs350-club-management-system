@@ -44,6 +44,14 @@
 
                 <button type="submit" class="btn btn-primary w-100"> Log in </button>
             </form>
+            <p class="text-secondary small mt-3 mb-0">
+                Have an invitation code? <a href="{% url 'accounts:signup' %}">Sign up</a>.
+            </p>
+            {% if not club %}
+                <p class="text-secondary small mt-2 mb-0">
+                    First time here? <a href="{% url 'core:setup' %}">Set up the club</a>.
+                </p>
+            {% endif %}
         </div>
     </div>
 </div>

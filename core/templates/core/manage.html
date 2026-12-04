@@ -3,7 +3,8 @@
 {% block title %}Manage | Club Equipment{% endblock %}
 
 {% block content %}
-<h1 class="page-title mb-4">Manage</h1>
+<h1 class="page-title mb-1">Manage</h1>
+{% if club %}<p class="text-secondary mb-4">{{ club.name }}</p>{% else %}<div class="mb-4"></div>{% endif %}
 <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
     <div class="col">
         <a href="{% url 'rentals:manage_requests' %}" class="app-card d-block p-3 text-decoration-none"> Requests </a>
