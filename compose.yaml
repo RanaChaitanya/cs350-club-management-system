@@ -1,0 +1,56 @@
+x-django: &django
+  image: club-management:local
+  pull_policy: never
+  environment:
+    SECRET_KEY: "${SECRET_KEY:-club-management-local-development-key}"
+    DEBUG: "True"
+    ALLOWED_HOSTS: "localhost,127.0.0.1"
+    DATABASE_URL: "postgresql://club:club-local-password@db:5432/club"
+    MEDIA_ROOT: /app/media
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: club
+      POSTGRES_USER: club
+      POSTGRES_PASSWORD: club-local-password
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  migrate:
+    <<: *django
+    build: .
+    pull_policy: build
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *django
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    depends_on: &django_ready
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${CLUB_WEB_PORT:-8000}:8000"
+    volumes:
+      - media_data:/app/media
+
+  scheduler:
+    <<: *django
+    command: ["python", "manage.py", "scheduler"]
+    depends_on: *django_ready
+
+volumes:
+  postgres_data:
+  media_data:

@@ -76,7 +76,9 @@
     {% if rental.status == "Requested" or rental.status == "Approved" %}
         {% url 'rentals:cancel' rental.pk as action_url %}
         {% translate "Cancel request?" as modal_title %}
-        {% translate "This will withdraw your rental request." as modal_message %}
+        {% blocktranslate with inventory_number=rental.item.unique_number asvar modal_message %}
+            This will withdraw your rental request for item {{ inventory_number }}.
+        {% endblocktranslate %}
         {% translate "Cancel request" as confirm_label %}
         {% translate "Keep request" as cancel_label %}
         {% with rental_id=rental.pk|stringformat:"s" %}
