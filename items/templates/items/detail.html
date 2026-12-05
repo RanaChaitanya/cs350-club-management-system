@@ -8,6 +8,11 @@
   <a href="{% url 'items:list' %}" class="btn btn-outline-secondary btn-sm">
     <i class="bi bi-arrow-left me-1"></i>{% translate "Back to list" %}
   </a>
+  {% if is_manager %}
+    <a href="{% url 'items:edit' item.pk %}" class="btn btn-outline-primary btn-sm">
+      {% translate "Edit item" %}
+    </a>
+  {% endif %}
     {% if is_manager and is_on_loan %}
     <div>
         <a href="{% url 'returns:overdue' %}" class="btn btn-outline-warning btn-sm">
