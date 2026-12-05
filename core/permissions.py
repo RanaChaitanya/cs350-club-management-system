@@ -17,7 +17,7 @@ from django.core.exceptions import PermissionDenied
 
 
 def user_is_manager(user) -> bool:
-    return user.is_authenticated and user.is_staff
+    return user.is_authenticated and user.is_active and user.is_staff
 
 
 def manager_required(view_func):

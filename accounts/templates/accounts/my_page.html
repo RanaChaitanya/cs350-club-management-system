@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block title %}My Page | Club Equipment{% endblock %}
 
@@ -18,6 +19,12 @@
         <div>{{ user.role }}</div>
     </div>
 
+    <form method="post" class="mb-4">
+        {% csrf_token %}
+        {% include "accounts/form_fields.html" %}
+        <button type="submit" class="btn btn-primary">{% translate "Save contact number" %}</button>
+    </form>
+    <a href="{% url 'accounts:password_change' %}" class="btn btn-outline-primary mb-3">{% translate "Change password" %}</a>
     <form method="post" action="{% url 'accounts:logout' %}">
         {% csrf_token %}
         <button type="submit" class="btn btn-outline-secondary"> Log out </button>
