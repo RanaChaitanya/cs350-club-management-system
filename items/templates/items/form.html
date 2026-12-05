@@ -289,6 +289,11 @@
         </p>
       {% endif %}
 
+      {% if lost_rental_pk %}
+        <a href="{% url 'returns:mark_lost' lost_rental_pk %}" class="btn btn-outline-danger mb-2">
+          {% translate "Mark Lost" %}
+        </a>
+      {% endif %}
       <a href="{% url 'items:label' item.pk %}" class="btn btn-outline-secondary mb-2">
         <i class="bi bi-qr-code me-1"></i>{% translate "Print QR label" %}
       </a>
