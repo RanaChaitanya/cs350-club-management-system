@@ -260,7 +260,7 @@
       {% include "components/status_badge.html" with status=item.status %}
     </div>
     <div class="card-body">
-      {% if item.status == "AVAILABLE" %}
+      {% if item.status == "Available" %}
         <button
           type="button"
           class="btn btn-outline-danger me-2 mb-2"
@@ -269,7 +269,7 @@
         >
           <i class="bi bi-slash-circle me-1"></i>{% translate "Mark unavailable" %}
         </button>
-      {% elif item.status == "UNAVAILABLE" %}
+      {% elif item.status == "Unavailable" %}
         {% if item.unavailable_reason %}
           <div class="alert alert-secondary small mb-3">
             <strong>{% translate "Unavailable reason:" %}</strong> {{ item.unavailable_reason }}
