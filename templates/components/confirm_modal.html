@@ -14,6 +14,7 @@
                 {% if action_url %}
                     <form method="post" action="{{ action_url }}" class="m-0">
                         {% csrf_token %}
+                        {% if expected_status %}<input type="hidden" name="expected_status" value="{{ expected_status }}">{% endif %}
                         <button type="submit" class="btn {% if danger %}btn-danger{% else %}btn-primary{% endif %}">
                             {{ confirm_label|default:"Confirm" }}
                         </button>

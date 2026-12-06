@@ -23,6 +23,15 @@ pytestmark = pytest.mark.django_db
 PASSWORD = "Maple-Canoe-9274!"
 
 
+def test_korean_browser_preferences_still_get_english_page_and_validation(client):
+    client.cookies["django_language"] = "ko"
+    response = client.post(reverse("accounts:signup"), {}, HTTP_ACCEPT_LANGUAGE="ko-KR,ko;q=0.9")
+
+    assert response.status_code == 200
+    assert b'<html lang="en">' in response.content
+    assert b"This field is required." in response.content
+
+
 def signup_data(code, **overrides):
     return {
         "invitation_code": code, "user_id": "new-club-member", "name": "New Member",

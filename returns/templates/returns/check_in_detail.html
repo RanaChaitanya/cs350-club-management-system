@@ -103,6 +103,9 @@
             {% include "components/photo_input.html" with photo_id="check-in-photos" min_photos=1 %}
 
             {{ form.photos.errors }}
+            {% if form.is_bound %}
+                <p class="small text-secondary mt-2">Select the check-in photos again before retrying.</p>
+            {% endif %}
         </div>
 
     </div>

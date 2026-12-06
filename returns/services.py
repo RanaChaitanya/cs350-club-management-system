@@ -3,7 +3,7 @@ from datetime import timedelta, datetime, time
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 from PIL import Image
 from django.db.models import Q
@@ -526,14 +526,12 @@ def record_check_in(
             return rental
 
     except OSError as error:
-        raise ReturnActionError(
-            "Photo upload failed. Please try again."
-        ) from error
+        logger.exception("Could not write check-in photo for rental %s.", rental_id)
+        raise ReturnActionError("Photo upload failed.") from error
 
-    except IntegrityError as error:
-        raise ReturnActionError(
-            "Check-in could not be saved. Refresh the page and try again."
-        ) from error
+    except DatabaseError as error:
+        logger.exception("Could not save check-in for rental %s.", rental_id)
+        raise ReturnActionError("Check-in could not be saved.") from error
 
 
 def reject_return_request(*, rental_id, manager, expected_version, reason,):

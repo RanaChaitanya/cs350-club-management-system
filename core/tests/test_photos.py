@@ -191,3 +191,19 @@ def test_private_response_streams_file_without_public_caching(storage):
 def test_private_response_for_missing_file_is_404(storage):
     with pytest.raises(Http404):
         private_file_response(StoredFile(storage, "photos/gone.jpg"))
+
+
+def test_private_thumbnail_reduces_image_dimensions_and_keeps_original(storage):
+    original = io.BytesIO()
+    Image.new("RGB", (1280, 960)).save(original, format="JPEG")
+    name = storage.save("large-photo.jpg", ContentFile(original.getvalue()))
+    stored = StoredFile(storage, name)
+
+    response = private_file_response(stored, thumbnail=True)
+
+    assert response["Content-Type"] == "image/webp"
+    assert response["Cache-Control"] == "private, no-store"
+    with Image.open(io.BytesIO(response.content)) as thumbnail:
+        assert thumbnail.size == (320, 240)
+    with storage.open(name) as photo, Image.open(photo) as full_size:
+        assert full_size.size == (1280, 960)
