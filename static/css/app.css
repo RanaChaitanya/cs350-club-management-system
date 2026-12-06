@@ -150,6 +150,15 @@ a:hover {
     gap: 24px;
 }
 
+.rental-request {
+    scroll-margin-top: 5rem;
+}
+
+.rental-request:target {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 0.25rem;
+}
+
 .app-desktop-nav {
     align-items: center;
     gap: 24px;

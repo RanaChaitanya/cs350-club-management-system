@@ -6,9 +6,10 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Item, Member, Notification, Rental, RoleType
+from core.models import Item, Member, Notification, Rental, RentalStatus, RoleType
 from notifications.services import notify
-from rentals.services import request_rental
+from rentals.integrations import NotificationType
+from rentals.services import approve_rental, request_rental
 
 pytestmark = pytest.mark.django_db
 
@@ -54,6 +55,63 @@ def test_inbox_orders_owned_notifications_and_highlights_unread(client, member, 
     assert member.notifications.filter(read_at__isnull=True).count() == 1
 
 
+@pytest.mark.parametrize("role", [RoleType.MEMBER, RoleType.MANAGER])
+def test_mark_all_read_updates_only_own_unread_notifications_across_pages(client, other_member, role):
+    recipient = Member.objects.create(user_id="recipient", name="Recipient", role=role)
+    already_read = notify(recipient, "test", "Previously opened")
+    original_read_at = timezone.now() - timedelta(days=1)
+    Notification.objects.filter(pk=already_read.pk).update(read_at=original_read_at)
+    Notification.objects.bulk_create([
+        Notification(recipient=recipient, type="test", message=f"New update {index}")
+        for index in range(21)
+    ])
+    private_update = notify(other_member, "test", "Other person's update")
+    client.force_login(recipient)
+    inbox_url = reverse("notifications:inbox")
+    mark_all_url = reverse("notifications:mark_all_read")
+
+    inbox = client.get(inbox_url)
+    assert inbox.context["is_paginated"]
+    assert inbox.context["unread_notification_count"] == 21
+    assert b"Mark all as read" in inbox.content
+
+    response = client.post(mark_all_url, {"recipient_id": other_member.pk}, follow=True)
+
+    assert response.redirect_chain == [(inbox_url, 302)]
+    assert response.context["unread_notification_count"] == 0
+    assert recipient.notifications.filter(read_at__isnull=True).count() == 0
+    assert b"Mark all as read" not in response.content
+    assert b"All notifications marked as read." in response.content
+    private_update.refresh_from_db()
+    assert private_update.read_at is None
+    already_read.refresh_from_db()
+    assert already_read.read_at == original_read_at
+
+    read_times = dict(recipient.notifications.values_list("pk", "read_at"))
+    assert client.post(mark_all_url).url == inbox_url
+    assert dict(recipient.notifications.values_list("pk", "read_at")) == read_times
+
+
+def test_mark_all_read_requires_login_post_and_csrf(member):
+    notification = notify(member, "test", "Unread update")
+    url = reverse("notifications:mark_all_read")
+    client = Client()
+    assert client.post(url).url == f"{reverse('accounts:login')}?next={url}"
+
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(member)
+    assert client.get(url).status_code == 405
+    assert client.post(url).status_code == 403
+    notification.refresh_from_db()
+    assert notification.read_at is None
+
+    client.get(reverse("notifications:inbox"))
+    csrf_token = client.cookies[settings.CSRF_COOKIE_NAME].value
+    assert client.post(url, {"csrfmiddlewaretoken": csrf_token}).status_code == 302
+    notification.refresh_from_db()
+    assert notification.read_at is not None
+
+
 def test_open_requires_post_and_csrf_then_marks_read_and_opens_the_rental(member, item):
     client = Client(enforce_csrf_checks=True)
     client.force_login(member)
@@ -93,18 +151,50 @@ def test_member_cannot_open_another_users_notification_or_rental(client, member,
     assert notification.read_at is None
 
 
-def test_manager_opens_notification_created_by_real_rental_request(client, member, item):
+def test_manager_reviews_pending_rental_from_notification(client, member, item):
     manager = Member.objects.create(user_id="manager", name="Manager", role=RoleType.MANAGER)
     rental = request_rental(member=member, item_id=item.pk)
     notification = manager.notifications.get(linked_rental=rental)
     client.force_login(manager)
 
-    assert notification.message.encode() in client.get(reverse("notifications:inbox")).content
+    inbox = client.get(reverse("notifications:inbox"))
+    assert notification.message.encode() in inbox.content
+    assert b"Review request" in inbox.content
     response = client.post(reverse("notifications:open", args=[notification.pk]), follow=True)
-    assert response.redirect_chain == [(reverse("rentals:detail", args=[rental.pk]), 302)]
+    review_url = f"{reverse('rentals:manage_requests')}?tab=pending#rental-request-{rental.pk}"
+    assert response.redirect_chain == [(review_url, 302)]
+    assert f'id="rental-request-{rental.pk}"'.encode() in response.content
     assert b"Borrower" in response.content
     notification.refresh_from_db()
+    rental.refresh_from_db()
     assert notification.read_at is not None
+    assert rental.status == RentalStatus.REQUESTED
+
+
+def test_request_resolved_since_inbox_loaded_opens_rental_details(client, member, item):
+    manager = Member.objects.create(user_id="manager", name="Manager", role=RoleType.MANAGER)
+    rental = request_rental(member=member, item_id=item.pk)
+    notification = manager.notifications.get(linked_rental=rental)
+    client.force_login(manager)
+    inbox_url = reverse("notifications:inbox")
+    assert b"Review request" in client.get(inbox_url).content
+
+    approve_rental(rental_id=rental.pk, manager=manager)
+
+    assert b"Review request" not in client.get(inbox_url).content
+    response = client.post(reverse("notifications:open", args=[notification.pk]))
+    assert response.url == reverse("rentals:detail", args=[rental.pk])
+
+
+def test_member_cannot_use_review_shortcut(client, member, item):
+    rental = request_rental(member=member, item_id=item.pk)
+    notification = notify(member, NotificationType.RENTAL_REQUESTED, "Request update", rental=rental)
+    client.force_login(member)
+
+    assert b"Review request" not in client.get(reverse("notifications:inbox")).content
+    response = client.post(reverse("notifications:open", args=[notification.pk]))
+    assert response.url == reverse("rentals:detail", args=[rental.pk])
+    assert client.get(reverse("rentals:manage_requests"), {"tab": "pending"}).status_code == 403
 
 
 @pytest.mark.parametrize("has_item", [True, False])
