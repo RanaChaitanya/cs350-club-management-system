@@ -50,6 +50,8 @@ services:
     <<: *django
     command: ["python", "manage.py", "scheduler"]
     depends_on: *django_ready
+    volumes:
+      - media_data:/app/media
 
 volumes:
   postgres_data:
