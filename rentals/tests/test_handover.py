@@ -4,7 +4,7 @@ from io import BytesIO
 import pytest
 from django.contrib.messages import SUCCESS, get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError
+from django.db import OperationalError
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -286,7 +286,7 @@ def test_record_handover_cleans_up_file_when_photo_insert_fails(
 ):
     def fail_insert(photo):
         assert photo.image.storage.exists(photo.image.name)
-        raise IntegrityError("photo row failed")
+        raise OperationalError("photo row failed")
 
     monkeypatch.setattr(Photo, "save", fail_insert)
 
@@ -463,7 +463,7 @@ def test_handover_post_preserves_checklist_after_storage_error(
 
     assert response.status_code == 200
     assert response.context["can_hand_over"]
-    assert b"Photo upload failed. Check your network and try again." in response.content
+    assert b"Photo upload failed. Select the photos again and retry." in response.content
     assert b'enctype="multipart/form-data"' in response.content
     assert b'value="Fully charged"' in response.content
     assert b"Checked before pickup" in response.content
@@ -498,16 +498,21 @@ def handover_photo(approved_rental, manager):
 @pytest.mark.parametrize(
     ("viewer", "status"), [("member", 200), ("manager", 200), ("other_member", 404)]
 )
-def test_rental_photo_access(client, request, handover_photo, viewer, status):
+@pytest.mark.parametrize("thumbnail", [False, True])
+def test_rental_photo_access(client, request, handover_photo, viewer, status, thumbnail):
     client.force_login(request.getfixturevalue(viewer))
 
-    response = client.get(reverse("rentals:photo", args=[handover_photo.pk]))
+    params = {"size": "thumbnail"} if thumbnail else {}
+    response = client.get(reverse("rentals:photo", args=[handover_photo.pk]), params)
 
     assert response.status_code == status
     if status == 200:
-        with handover_photo.image.open("rb") as stored:
-            assert b"".join(response.streaming_content) == stored.read()
-        assert response["Cache-Control"] == "private, max-age=3600"
+        assert response["Cache-Control"] == "private, no-store"
+        if thumbnail:
+            assert response["Content-Type"] == "image/webp"
+        else:
+            with handover_photo.image.open("rb") as stored:
+                assert b"".join(response.streaming_content) == stored.read()
 
 
 def test_rental_photo_requires_login_and_get(client, member, handover_photo):
@@ -544,5 +549,5 @@ def test_my_rentals_links_to_handover_thumbnail(client, member, handover_photo):
     assert response.status_code == 200
     assert b"Handover photos" in response.content
     assert f'<a href="{photo_url}" target="_blank" rel="noopener">'.encode() in response.content
-    assert f'<img src="{photo_url}" class="img-thumbnail'.encode() in response.content
+    assert f'<img src="{photo_url}?size=thumbnail" class="img-thumbnail'.encode() in response.content
     assert b'alt="Handover photo 1"' in response.content

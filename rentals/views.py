@@ -253,7 +253,9 @@ class CancelRentalView(LoginRequiredMixin, View):
 
     def post(self, request, pk):
         try:
-            rental = services.cancel_rental(rental_id=pk, member=request.user)
+            rental = services.cancel_rental(
+                rental_id=pk, member=request.user, expected_status=request.POST.get("expected_status")
+            )
         except services.RentalActionError as error:
             messages.error(request, error.message)
         else:
@@ -355,4 +357,4 @@ class RentalPhotoView(LoginRequiredMixin, View):
         )
         if (not request.user.is_staff and photo.rental.member_id != request.user.pk):
             raise Http404
-        return private_file_response(photo.image)
+        return private_file_response(photo.image, thumbnail=request.GET.get("size") == "thumbnail")

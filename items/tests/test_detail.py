@@ -4,12 +4,33 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Rental
+from core.models import Rental, StatusLog
 from core.models.choices import ItemStatus, RentalStatus
 
 
 @pytest.mark.django_db
 class TestItemDetailPrivacyAndRequestArea:
+    def test_manager_can_page_back_to_events_beyond_the_former_cap(self, client, manager, item):
+        StatusLog.objects.bulk_create([
+            StatusLog(
+                target_type=StatusLog.TargetType.ITEM, target_id=item.pk,
+                new_status=ItemStatus.AVAILABLE, reason=f"Audit event {index:03d}",
+            )
+            for index in range(201)
+        ])
+        client.force_login(manager)
+        url = reverse("items:detail", args=[item.pk])
+
+        newest = client.get(url)
+        assert b"Audit event 200" in newest.content
+        assert b"Audit event 000" not in newest.content
+        assert b"Older entries" in newest.content
+
+        oldest = client.get(url, {"history_page": 9})
+        assert b"Audit event 000" in oldest.content
+        assert b"Newer entries" in oldest.content
+        assert b"Older entries" not in oldest.content
+
     def test_due_date_shown_only_on_loan_or_awaiting_checkin_and_no_borrower_leaked(
         self, client, member, other_member, make_item
     ):

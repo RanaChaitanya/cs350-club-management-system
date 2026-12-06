@@ -257,7 +257,10 @@ def test_restricted_member_requests_can_be_rejected_or_cancelled(member, manager
         reject_rental(rental_id=to_reject.pk, manager=manager, reason="Unavailable date").status
         == RentalStatus.REJECTED
     )
-    assert cancel_rental(rental_id=to_cancel.pk, member=member).status == RentalStatus.CANCELLED
+    cancelled = cancel_rental(
+        rental_id=to_cancel.pk, member=member, expected_status=RentalStatus.REQUESTED
+    )
+    assert cancelled.status == RentalStatus.CANCELLED
 
 
 def test_rejection_requires_nonblank_reason(manager):
@@ -295,7 +298,7 @@ def test_cancellation_returns_approved_item_to_available(member, item, status):
         item.save(update_fields=["status"])
     rental = Rental.objects.create(member=member, item=item, status=status)
 
-    cancelled = cancel_rental(rental_id=rental.pk, member=member)
+    cancelled = cancel_rental(rental_id=rental.pk, member=member, expected_status=status)
 
     cancelled.refresh_from_db()
     item.refresh_from_db()
@@ -320,16 +323,16 @@ def test_cancellation_refuses_on_loan_rental(member, make_item):
     rental = Rental.objects.create(member=member, item=item, status=RentalStatus.ON_LOAN)
 
     with pytest.raises(RentalActionError, match=RentalStatus.ON_LOAN):
-        cancel_rental(rental_id=rental.pk, member=member)
+        cancel_rental(rental_id=rental.pk, member=member, expected_status=RentalStatus.APPROVED)
 
 
 def test_cancellation_hides_another_members_rental(member, other_member, item):
     rental = Rental.objects.create(member=other_member, item=item)
 
     with pytest.raises(RentalActionError) as foreign:
-        cancel_rental(rental_id=rental.pk, member=member)
+        cancel_rental(rental_id=rental.pk, member=member, expected_status=RentalStatus.REQUESTED)
     with pytest.raises(RentalActionError) as missing:
-        cancel_rental(rental_id=rental.pk + 1, member=member)
+        cancel_rental(rental_id=rental.pk + 1, member=member, expected_status=RentalStatus.REQUESTED)
 
     assert foreign.value.message == missing.value.message
     rental.refresh_from_db()

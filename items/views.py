@@ -1,6 +1,7 @@
 import segno
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.paginator import Paginator
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -37,7 +38,7 @@ class ItemPhotoView(LoginRequiredMixin, View):
             Photo.objects.filter(item__isnull=False, purged_at__isnull=True),
             pk=pk,
         )
-        return private_file_response(photo.image)
+        return private_file_response(photo.image, thumbnail=request.GET.get("size") == "thumbnail")
 
 
 class ItemListView(LoginRequiredMixin, TemplateView):
@@ -94,6 +95,10 @@ class ItemDetailView(LoginRequiredMixin, TemplateView):
         )
 
         is_manager = user_is_manager(self.request.user)
+        history = None
+        if is_manager:
+            entries = list(reversed(build_item_history(item)))
+            history = Paginator(entries, 25).get_page(self.request.GET.get("history_page"))
         context.update(
             {
                 "active_nav": "items",
@@ -104,7 +109,7 @@ class ItemDetailView(LoginRequiredMixin, TemplateView):
                 "is_available": item.status == ItemStatus.AVAILABLE,
                 "is_on_loan": item.status == ItemStatus.ON_LOAN,
                 "is_manager": is_manager,
-                "history": build_item_history(item) if is_manager else [],
+                "history": history,
             }
         )
         return context

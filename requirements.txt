@@ -3,5 +3,6 @@ django-environ==0.14.0
 psycopg[binary]==3.3.9
 django-htmx==1.29.0
 Pillow==13.0.0
+phonenumberslite==9.0.41
 segno==1.6.6
 gunicorn==27.0.1

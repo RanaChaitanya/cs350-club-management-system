@@ -24,7 +24,7 @@
             {% url 'rentals:reject' rental.pk as reject_url %}
             {% with rental_id=rental.pk|stringformat:"s" %}
                 {% with approve_id="approve-rental-"|add:rental_id reject_id="reject-rental-"|add:rental_id %}
-                    <div class="border-top mt-3 pt-3">
+                    <div id="rental-request-{{ rental.pk }}" class="rental-request border-top mt-3 pt-3" tabindex="-1">
                         <h3 class="h6 mb-1">#{{ rental.queue_position }} {{ rental.member.name }} <span class="text-body-secondary">({{ rental.member.user_id }})</span></h3>
                         <p class="mb-1">{% blocktranslate with date=rental.requested_at|date:"Y-m-d H:i" %}Requested {{ date }}{% endblocktranslate %}</p>
                         {% if rental.purpose_note %}

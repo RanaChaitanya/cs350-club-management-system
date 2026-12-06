@@ -1,6 +1,6 @@
 {% load i18n %}
 
-<div class="card shadow-sm">
+<div class="card shadow-sm" id="item-history">
   <div class="card-header">
     <h2 class="h6 mb-0">{% translate "Item History" %}</h2>
   </div>
@@ -23,4 +23,17 @@
       <div class="list-group-item text-muted small">{% translate "No history recorded yet." %}</div>
     {% endfor %}
   </div>
+  {% if history.has_other_pages %}
+    <nav class="card-footer d-flex flex-wrap gap-2 justify-content-between align-items-center" aria-label="{% translate 'Item history pages' %}">
+      {% if history.has_previous %}
+        <a class="btn btn-sm btn-outline-secondary" href="?history_page={{ history.previous_page_number }}#item-history">{% translate "Newer entries" %}</a>
+      {% endif %}
+      <span class="small text-muted">
+        {% blocktranslate with page=history.number total=history.paginator.num_pages %}Page {{ page }} of {{ total }}{% endblocktranslate %}
+      </span>
+      {% if history.has_next %}
+        <a class="btn btn-sm btn-outline-secondary" href="?history_page={{ history.next_page_number }}#item-history">{% translate "Older entries" %}</a>
+      {% endif %}
+    </nav>
+  {% endif %}
 </div>

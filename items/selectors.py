@@ -79,13 +79,13 @@ def _format_rental_status(value: str | None) -> str:
 
 
 def build_item_history(item: Item) -> list[dict]:
-    """Merge item logs, rental logs, and photos oldest-first (capped at latest 200 entries)."""
+    """Merge the item's complete status, rental, and photo history oldest first."""
     entries: list[dict] = []
 
     item_logs = StatusLog.objects.filter(
         target_type=StatusLog.TargetType.ITEM,
         target_id=item.pk,
-    ).select_related("changed_by")
+    ).select_related("changed_by").order_by("pk")
 
     for log in item_logs:
         if log.previous_status is None:
@@ -113,7 +113,7 @@ def build_item_history(item: Item) -> list[dict]:
         rental_logs = StatusLog.objects.filter(
             target_type=StatusLog.TargetType.RENTAL,
             target_id__in=rentals.keys(),
-        ).select_related("changed_by")
+        ).select_related("changed_by").order_by("pk")
 
         for log in rental_logs:
             rental = rentals[log.target_id]
@@ -132,7 +132,7 @@ def build_item_history(item: Item) -> list[dict]:
                 }
             )
 
-    item_photos = Photo.objects.filter(item=item).select_related("uploaded_by")
+    item_photos = Photo.objects.filter(item=item).select_related("uploaded_by").order_by("pk")
     for photo in item_photos:
         entries.append(
             {
@@ -147,7 +147,7 @@ def build_item_history(item: Item) -> list[dict]:
     if rentals:
         rental_photos = Photo.objects.filter(
             rental_id__in=rentals.keys()
-        ).select_related("uploaded_by", "rental__member")
+        ).select_related("uploaded_by", "rental__member").order_by("pk")
 
         for photo in rental_photos:
             entries.append(
@@ -168,4 +168,4 @@ def build_item_history(item: Item) -> list[dict]:
             )
 
     entries.sort(key=lambda entry: entry["when"])
-    return entries[-200:]
+    return entries
