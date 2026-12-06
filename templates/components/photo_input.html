@@ -18,7 +18,7 @@
         accept="image/jpeg,image/png,image/webp"
         multiple
         data-photo-gallery
-        aria-describedby="{{ photo_id }}-help">
+        aria-describedby="{{ photo_id }}-help {{ photo_id }}-error">
 
     <input type="file"
         id="{{ photo_id }}-camera"
@@ -39,5 +39,5 @@
         JPG, PNG, WebP · Max 5 · 10 MB each
     </p>
 
-    <div class="text-danger small mt-2 d-none" data-photo-error role="alert"></div>
+    <div class="app-inline-error d-none" id="{{ photo_id }}-error" data-photo-error role="alert"></div>
 </div>

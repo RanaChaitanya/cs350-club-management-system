@@ -89,14 +89,22 @@ def register_member(*, member, code):
             try:
                 invitation = Invitation.objects.select_for_update().get(pk=code)
             except Invitation.DoesNotExist as error:
-                raise AccountActionError(_("This invitation code does not exist.")) from error
+                raise AccountActionError(
+                    _("This invitation code does not exist. Check the code and try again.")
+                ) from error
             now = timezone.now()
             status = invitation_status(invitation, now=now)
             if status != InvitationStatus.UNUSED:
                 reasons = {
-                    InvitationStatus.USED: _("This invitation code has already been used."),
-                    InvitationStatus.EXPIRED: _("This invitation code has expired."),
-                    InvitationStatus.CANCELLED: _("This invitation code has been cancelled."),
+                    InvitationStatus.USED: _(
+                        "This invitation code has already been used. Ask a club manager for a new code."
+                    ),
+                    InvitationStatus.EXPIRED: _(
+                        "This invitation code has expired. Ask a club manager for a new code."
+                    ),
+                    InvitationStatus.CANCELLED: _(
+                        "This invitation code has been cancelled. Ask a club manager for a new code."
+                    ),
                 }
                 raise AccountActionError(reasons[status])
             member.role = RoleType.MEMBER

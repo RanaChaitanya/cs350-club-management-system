@@ -21,8 +21,8 @@
     <form method="post">
         {% csrf_token %}
         {{ form.version }}
-        {{ form.version.errors }}
-        {{ form.non_field_errors }}
+        {% include "components/form_errors.html" with errors=form.version.errors only %}
+        {% include "components/form_errors.html" with errors=form.non_field_errors only %}
 
         <div class="mb-4">
 

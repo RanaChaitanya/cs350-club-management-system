@@ -7,7 +7,7 @@
     <h1 class="page-title mb-4">{% translate "Members & Invitations" %}</h1>
     <form method="post" class="app-card p-4">
         {% csrf_token %}
-        {{ form.non_field_errors }}
+        {% include "components/form_errors.html" with errors=form.non_field_errors only %}
         <div class="mb-3">
             {{ form.note.label_tag }}
             {{ form.note }}

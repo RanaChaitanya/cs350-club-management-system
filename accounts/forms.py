@@ -66,6 +66,11 @@ class SignupForm(StyledFormMixin, UserCreationForm):
         fields = ("invitation_code", "user_id", "name", "contact_number")
         labels = {"user_id": _("User ID"), "name": _("Name")}
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.is_bound:
+            self.fields["user_id"].widget.attrs.pop("autofocus", None)
+
 
 class ContactForm(StyledFormMixin, forms.ModelForm):
     contact_number = ContactNumberField()

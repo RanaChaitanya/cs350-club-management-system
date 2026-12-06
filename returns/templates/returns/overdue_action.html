@@ -36,13 +36,8 @@
 
         {% csrf_token %}
         {{ form.version }}
-        {{ form.version.errors }}
-
-        {% if form.non_field_errors %}
-            <div class="alert alert-danger" role="alert">
-                {{ form.non_field_errors }}
-            </div>
-        {% endif %}
+        {% include "components/form_errors.html" with errors=form.version.errors only %}
+        {% include "components/form_errors.html" with errors=form.non_field_errors only %}
 
         {% for field in form.visible_fields %}
 
@@ -59,11 +54,7 @@
 
                 {{ field }}
 
-                {% for error in field.errors %}
-                    <div class="text-danger small mt-1">
-                        {{ error }}
-                    </div>
-                {% endfor %}
+                {{ field.errors }}
 
             </div>
 

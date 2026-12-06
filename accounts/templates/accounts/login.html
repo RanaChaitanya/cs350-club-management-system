@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block title %}Log in | Club Equipment{% endblock %}
 
@@ -9,9 +10,8 @@
             <h1 class="page-title mb-4">Log in</h1>
             <form method="post">
                 {% csrf_token %}
-                {% if form.non_field_errors %}
-                    <div class="alert alert-danger" role="alert"> {{ form.non_field_errors }} </div>
-                {% endif %}
+                {% translate "Couldn’t log in" as login_error_title %}
+                {% include "components/form_errors.html" with errors=form.non_field_errors title=login_error_title focus=True only %}
                 <div class="mb-3">
                     <label for="id_username" class="form-label"> User ID </label>
                     <input
@@ -21,9 +21,11 @@
                         class="form-control"
                         value="{{ form.username.value|default_if_none:'' }}"
                         autocomplete="username"
+                        {% if form.username.errors %}aria-invalid="true" aria-describedby="id_username_error"{% endif %}
                         required
-                        autofocus
+                        {% if not form.errors %}autofocus{% endif %}
                     >
+                    {{ form.username.errors }}
                 </div>
 
                 <div class="mb-4">
@@ -34,8 +36,10 @@
                         id="id_password"
                         class="form-control"
                         autocomplete="current-password"
+                        {% if form.password.errors %}aria-invalid="true" aria-describedby="id_password_error"{% endif %}
                         required
                     >
+                    {{ form.password.errors }}
                 </div>
 
                 {% if next %}

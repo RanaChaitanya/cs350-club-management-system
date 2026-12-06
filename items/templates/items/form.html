@@ -25,13 +25,7 @@
 <form method="post" enctype="multipart/form-data" novalidate>
   {% csrf_token %}
 
-  {% if form.non_field_errors %}
-    <div class="alert alert-danger">
-      {% for error in form.non_field_errors %}
-        <div>{{ error }}</div>
-      {% endfor %}
-    </div>
-  {% endif %}
+  {% include "components/form_errors.html" with errors=form.non_field_errors only %}
 
   <div class="card shadow-sm mb-3">
     <div class="card-body">
@@ -45,9 +39,7 @@
       <div class="mb-3">
         <label for="{{ form.name.id_for_label }}" class="form-label">{{ form.name.label }}</label>
         {{ form.name }}
-        {% for error in form.name.errors %}
-          <div class="invalid-feedback d-block">{{ error }}</div>
-        {% endfor %}
+        {{ form.name.errors }}
       </div>
 
       <div class="mb-3">
@@ -58,9 +50,7 @@
             <option value="{{ t }}"></option>
           {% endfor %}
         </datalist>
-        {% for error in form.type.errors %}
-          <div class="invalid-feedback d-block">{{ error }}</div>
-        {% endfor %}
+        {{ form.type.errors }}
       </div>
 
       {% if not is_edit %}
@@ -70,9 +60,7 @@
           </label>
           {{ form.number_prefix }}
           <div class="form-text">{{ form.number_prefix.help_text }}</div>
-          {% for error in form.number_prefix.errors %}
-            <div class="invalid-feedback d-block">{{ error }}</div>
-          {% endfor %}
+          {{ form.number_prefix.errors }}
         </div>
       {% endif %}
 
@@ -81,9 +69,7 @@
           {{ form.storage_location.label }}
         </label>
         {{ form.storage_location }}
-        {% for error in form.storage_location.errors %}
-          <div class="invalid-feedback d-block">{{ error }}</div>
-        {% endfor %}
+        {{ form.storage_location.errors }}
       </div>
 
       <div class="mb-0">
@@ -91,9 +77,7 @@
           {{ form.condition_note.label }}
         </label>
         {{ form.condition_note }}
-        {% for error in form.condition_note.errors %}
-          <div class="invalid-feedback d-block">{{ error }}</div>
-        {% endfor %}
+        {{ form.condition_note.errors }}
       </div>
     </div>
   </div>
@@ -139,9 +123,7 @@
                 >
               {% else %}
                 {{ part_form.name }}
-                {% for error in part_form.name.errors %}
-                  <div class="invalid-feedback d-block">{{ error }}</div>
-                {% endfor %}
+                {{ part_form.name.errors }}
               {% endif %}
             </div>
             <div class="col-3">
@@ -155,9 +137,7 @@
                 >
               {% else %}
                 {{ part_form.quantity }}
-                {% for error in part_form.quantity.errors %}
-                  <div class="invalid-feedback d-block">{{ error }}</div>
-                {% endfor %}
+                {{ part_form.quantity.errors }}
               {% endif %}
             </div>
             <div class="col-2 d-grid">
@@ -234,14 +214,10 @@
 
       {% if is_edit %}
         {% include "components/photo_input.html" with photo_id="item-photos" min_photos=0 photo_field_name="new_photos" %}
-        {% for error in form.new_photos.errors %}
-          <div class="invalid-feedback d-block">{{ error }}</div>
-        {% endfor %}
+        {{ form.new_photos.errors }}
       {% else %}
         {% include "components/photo_input.html" with photo_id="item-photos" min_photos=1 %}
-        {% for error in form.photos.errors %}
-          <div class="invalid-feedback d-block">{{ error }}</div>
-        {% endfor %}
+        {{ form.photos.errors }}
       {% endif %}
     </div>
   </div>

@@ -93,6 +93,13 @@ def test_invalid_invitation_refuses_signup(client, manager, status, expiry, reas
     invitation.save()
     before = Member.objects.count()
     response = client.post(reverse("accounts:signup"), signup_data(invitation.code))
+    assert (
+        b'class="alert alert-danger app-form-error" role="alert" tabindex="-1" autofocus'
+        in response.content
+    )
+    assert response.content.count(b"autofocus") == 1
+    assert "Sign-up couldn’t be completed".encode() in response.content
+    assert b"Ask a club manager for a new code." in response.content
     assert reason in response.content.decode()
     assert Member.objects.count() == before
 
@@ -346,6 +353,8 @@ def test_contact_update_rejects_invalid_numbers_and_preserves_saved_number(clien
 
     assert response.status_code == 200
     assert response.context["form"].has_error("contact_number", "invalid")
+    assert b'aria-invalid="true"' in response.content
+    assert b'id="id_contact_number_error"' in response.content
     member.refresh_from_db()
     assert member.contact_number == old_number
 

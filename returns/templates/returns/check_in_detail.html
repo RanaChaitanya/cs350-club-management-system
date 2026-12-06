@@ -69,11 +69,8 @@
 <form method="post" enctype="multipart/form-data" class="app-card p-3 p-md-4">
     {% csrf_token %}
     {{ form.version }}
-    {{ form.version.errors }}
-
-    {% if form.non_field_errors %}
-        <div class="alert alert-danger" role="alert"> {{ form.non_field_errors }} </div>
-    {% endif %}
+    {% include "components/form_errors.html" with errors=form.version.errors only %}
+    {% include "components/form_errors.html" with errors=form.non_field_errors only %}
 
     <div class="row g-4 mb-4">
         <div class="col-md-6">
