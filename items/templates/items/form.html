@@ -260,7 +260,7 @@
       {% include "components/status_badge.html" with status=item.status %}
     </div>
     <div class="card-body">
-      {% if item.status == "AVAILABLE" %}
+      {% if item.status == "Available" %}
         <button
           type="button"
           class="btn btn-outline-danger me-2 mb-2"
@@ -269,7 +269,7 @@
         >
           <i class="bi bi-slash-circle me-1"></i>{% translate "Mark unavailable" %}
         </button>
-      {% elif item.status == "UNAVAILABLE" %}
+      {% elif item.status == "Unavailable" %}
         {% if item.unavailable_reason %}
           <div class="alert alert-secondary small mb-3">
             <strong>{% translate "Unavailable reason:" %}</strong> {{ item.unavailable_reason }}
@@ -289,6 +289,11 @@
         </p>
       {% endif %}
 
+      {% if lost_rental_pk %}
+        <a href="{% url 'returns:mark_lost' lost_rental_pk %}" class="btn btn-outline-danger mb-2">
+          {% translate "Mark Lost" %}
+        </a>
+      {% endif %}
       <a href="{% url 'items:label' item.pk %}" class="btn btn-outline-secondary mb-2">
         <i class="bi bi-qr-code me-1"></i>{% translate "Print QR label" %}
       </a>
@@ -299,7 +304,7 @@
 {% endif %}
 {% endblock %}
 
-{% block extra_js %}
+{% block extra_body %}
   {{ block.super }}
   <script src="{% static 'js/item_parts.js' %}"></script>
 {% endblock %}

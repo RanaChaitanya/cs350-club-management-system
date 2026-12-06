@@ -13,6 +13,7 @@ from core.models import Item, Photo, Rental
 from core.models.choices import ItemStatus, PhotoKind, RentalStatus
 from core.permissions import ManagerRequiredMixin, user_is_manager
 from core.photos import private_file_response
+from returns.services import is_long_term_overdue
 
 from .forms import ItemCreateForm, ItemEditForm, ItemPartFormSet
 from .selectors import build_item_history, due_date_for, filter_items, item_types
@@ -203,6 +204,15 @@ class ItemEditView(ManagerRequiredMixin, View):
             kind=PhotoKind.REGISTRATION,
             purged_at__isnull=True,
         ).order_by("uploaded_at", "pk")
+        lost_rental_pk = None
+        if item.status == ItemStatus.ON_LOAN:
+            rental = item.rentals.filter(
+                status=RentalStatus.ON_LOAN,
+                return_requested_at__isnull=True,
+            ).first()
+            if rental is not None and is_long_term_overdue(rental):
+                lost_rental_pk = rental.pk
+
         return {
             "active_nav": "manage",
             "is_edit": True,
@@ -212,6 +222,7 @@ class ItemEditView(ManagerRequiredMixin, View):
             "types": item_types(),
             "parts_locked": has_active_rental(item),
             "existing_photos": existing_photos,
+            "lost_rental_pk": lost_rental_pk,
         }
 
     def get(self, request, pk: int):

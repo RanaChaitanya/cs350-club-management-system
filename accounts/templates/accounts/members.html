@@ -1,7 +1,104 @@
 {% extends "base.html" %}
+{% load i18n %}
 
-{% block title %}Members & Invitations | Club Equipment{% endblock %}
+{% block title %}{% translate "Members & Invitations" %} | {% translate "Club Equipment" %}{% endblock %}
 
 {% block content %}
-    <h1 class="page-title mb-4">Members & Invitations</h1>
+    <h1 class="page-title mb-4">{% translate "Members & Invitations" %}</h1>
+    <form method="post" class="app-card p-4">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <div class="mb-3">
+            {{ form.note.label_tag }}
+            {{ form.note }}
+            {{ form.note.errors }}
+        </div>
+        <button type="submit" class="btn btn-primary">{% translate "Issue invitation" %}</button>
+    </form>
+    <section class="app-card p-4 mt-4" aria-labelledby="invitation-heading">
+        <h2 id="invitation-heading">{% translate "Issued invitations" %}</h2>
+        <p>{% translate "Share a code and this club's login URL directly with the invited person. Each code works once, for seven days." %}</p>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr>
+                    <th scope="col">{% translate "Code / note" %}</th>
+                    <th scope="col">{% translate "Status" %}</th>
+                    <th scope="col">{% translate "Issued by / at" %}</th>
+                    <th scope="col">{% translate "Expires" %}</th>
+                    <th scope="col">{% translate "Used by / at" %}</th>
+                    <th scope="col">{% translate "Action" %}</th>
+                </tr></thead>
+                <tbody>{% for invitation in invitation_page %}
+                    <tr>
+                        <td><code>{{ invitation.code }}</code><div>{{ invitation.note|default_if_none:'' }}</div></td>
+                        <td>{{ invitation.effective_status }}</td>
+                        <td>{{ invitation.issued_by.user_id }}<div>{{ invitation.issued_at|date:"Y-m-d H:i" }}</div></td>
+                        <td>{{ invitation.expires_at|date:"Y-m-d H:i" }}</td>
+                        <td>{{ invitation.used_by.user_id|default:'—' }}<div>{{ invitation.used_at|date:"Y-m-d H:i" }}</div></td>
+                        <td>{% if invitation.effective_status == 'Unused' or invitation.effective_status == 'Expired' %}
+                            <a class="btn btn-sm btn-outline-danger" href="{% url 'accounts:invitation_cancel' invitation.code %}">{% translate "Cancel invitation" %}</a>
+                        {% endif %}</td>
+                    </tr>
+                {% empty %}<tr><td colspan="6">{% translate "No invitations issued yet." %}</td></tr>{% endfor %}</tbody>
+            </table>
+        </div>
+        <nav aria-label="{% translate 'Invitation pages' %}">
+            {% if invitation_page.has_previous %}<a href="{% querystring invitations_page=invitation_page.previous_page_number %}">{% translate "Previous" %}</a>{% endif %}
+            <span>{% blocktranslate with current=invitation_page.number total=invitation_page.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktranslate %}</span>
+            {% if invitation_page.has_next %}<a href="{% querystring invitations_page=invitation_page.next_page_number %}">{% translate "Next" %}</a>{% endif %}
+        </nav>
+    </section>
+    <section class="app-card p-4 mt-4" aria-labelledby="member-heading">
+        <h2 id="member-heading">{% translate "Club members" %}</h2>
+        <p>{% translate "Managers can change other members' roles. Ask another manager to change your own account. Deactivated accounts and past rentals are retained." %}</p>
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-sm-6">
+                <label for="member-search" class="form-label">{% translate "Search by name or user ID" %}</label>
+                <input id="member-search" name="q" value="{{ search_query }}" maxlength="100" class="form-control">
+            </div>
+            <div class="col-sm-4">
+                <label for="member-state" class="form-label">{% translate "Account status" %}</label>
+                <select id="member-state" name="state" class="form-select">
+                    <option value="active" {% if member_state == 'active' %}selected{% endif %}>{% translate "Active" %}</option>
+                    <option value="inactive" {% if member_state == 'inactive' %}selected{% endif %}>{% translate "Deactivated" %}</option>
+                    <option value="all" {% if member_state == 'all' %}selected{% endif %}>{% translate "All" %}</option>
+                </select>
+            </div>
+            <div class="col-sm-2 align-self-end"><button class="btn btn-outline-primary" type="submit">{% translate "Search" %}</button></div>
+        </form>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr>
+                    <th scope="col">{% translate "Member" %}</th><th scope="col">{% translate "Contact" %}</th>
+                    <th scope="col">{% translate "Role" %}</th><th scope="col">{% translate "Status" %}</th>
+                    <th scope="col">{% translate "Active rentals" %}</th><th scope="col">{% translate "Actions" %}</th>
+                </tr></thead>
+                <tbody>{% for member in member_page %}
+                    <tr>
+                        <td>{{ member.name }}<div class="text-secondary">{{ member.user_id }}</div></td>
+                        <td>{{ member.contact_number|default:'—' }}</td><td>{{ member.get_role_display }}</td>
+                        <td>{% if member.is_active %}{% translate "Active" %}{% else %}{% translate "Deactivated" %}<div>{{ member.deactivated_at|date:"Y-m-d H:i" }}</div>{% endif %}</td>
+                        <td>{{ member.active_rental_count }}</td>
+                        <td>{% if member.is_active and member.pk != user.pk %}
+                            {% if member.is_staff %}
+                                <a class="btn btn-sm btn-outline-primary mb-1" href="{% url 'accounts:member_action' member.pk 'revoke' %}">{% translate "Revoke manager role" %}</a>
+                            {% else %}
+                                <a class="btn btn-sm btn-outline-primary mb-1" href="{% url 'accounts:member_action' member.pk 'grant' %}">{% translate "Grant manager role" %}</a>
+                            {% endif %}
+                            {% if member.active_rental_count %}
+                                <span class="d-block text-secondary small">{% translate "Close active rentals before deactivation." %}</span>
+                            {% else %}
+                                <a class="btn btn-sm btn-outline-danger mb-1" href="{% url 'accounts:member_action' member.pk 'deactivate' %}">{% translate "Deactivate member" %}</a>
+                            {% endif %}
+                        {% elif member.pk == user.pk %}{% translate "Your account" %}{% endif %}</td>
+                    </tr>
+                {% empty %}<tr><td colspan="6">{% translate "No matching members." %}</td></tr>{% endfor %}</tbody>
+            </table>
+        </div>
+        <nav aria-label="{% translate 'Member pages' %}">
+            {% if member_page.has_previous %}<a href="{% querystring members_page=member_page.previous_page_number %}">{% translate "Previous" %}</a>{% endif %}
+            <span>{% blocktranslate with current=member_page.number total=member_page.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktranslate %}</span>
+            {% if member_page.has_next %}<a href="{% querystring members_page=member_page.next_page_number %}">{% translate "Next" %}</a>{% endif %}
+        </nav>
+    </section>
 {% endblock %}

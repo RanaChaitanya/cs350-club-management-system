@@ -172,6 +172,8 @@ def request_rental(*, member: Member, item_id: int, purpose_note: str = "") -> R
             )
 
         member = Member.objects.select_for_update().get(pk=member.pk)
+        if not member.is_active:
+            raise RentalActionError(_("Deactivated members cannot request rentals."))
         now = timezone.now()
         restriction = restriction_reason(member, now=now)
         if restriction is not None:
@@ -226,8 +228,12 @@ def approve_rental(*, rental_id: int, manager: Member) -> Rental:
                     % {"status": item.status}
                 )
 
+            # Synchronize approval with account deactivation. Both lock this member.
+            member = Member.objects.select_for_update().get(pk=rental.member_id)
+            if not member.is_active:
+                raise RentalActionError(_("This requester is deactivated and cannot be approved."))
             now = timezone.now()
-            restriction = restriction_reason(rental.member, now=now)
+            restriction = restriction_reason(member, now=now)
             if restriction is not None:
                 raise RentalActionError(
                     _(
