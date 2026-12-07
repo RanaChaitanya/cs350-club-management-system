@@ -1,5 +1,7 @@
+import phonenumbers
 from django import forms
 from django.contrib.auth.forms import PasswordChangeForm, UserCreationForm
+from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from core.models import Member, RoleType
@@ -21,6 +23,35 @@ class StyledFormMixin:
             field.widget.attrs.setdefault("class", "form-control")
 
 
+class ContactNumberField(forms.RegexField):
+    def __init__(self):
+        super().__init__(
+            regex=r"\A\+?[0-9 ().-]+\Z",
+            max_length=40,
+            label=_("Contact number"),
+            help_text=_(
+                "Use a Korean number or include the country code, for example +1 202 555 0123."
+            ),
+            widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "tel"}),
+            error_messages={
+                "invalid": _(
+                    "Enter a valid phone number. Include + and the country code for numbers outside Korea."
+                ),
+            },
+        )
+
+    def clean(self, value):
+        value = super().clean(value)
+        try:
+            number = phonenumbers.parse(value, "KR")
+        except phonenumbers.NumberParseException as error:
+            raise ValidationError(self.error_messages["invalid"], code="invalid") from error
+
+        if not phonenumbers.is_valid_number(number):
+            raise ValidationError(self.error_messages["invalid"], code="invalid")
+        return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
+
+
 class SignupForm(StyledFormMixin, UserCreationForm):
     invitation_code = forms.RegexField(
         regex=r"^[A-Za-z0-9]{8}$",
@@ -28,7 +59,7 @@ class SignupForm(StyledFormMixin, UserCreationForm):
         label=_("Invitation code"),
         error_messages={"invalid": _("Enter the eight letters and digits of your invitation code.")},
     )
-    contact_number = forms.CharField(max_length=20, label=_("Contact number"))
+    contact_number = ContactNumberField()
 
     class Meta:
         model = Member
@@ -37,7 +68,7 @@ class SignupForm(StyledFormMixin, UserCreationForm):
 
 
 class ContactForm(StyledFormMixin, forms.ModelForm):
-    contact_number = forms.CharField(max_length=20, label=_("Contact number"))
+    contact_number = ContactNumberField()
 
     class Meta:
         model = Member

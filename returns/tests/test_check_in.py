@@ -4,6 +4,7 @@ from io import BytesIO
 import pytest
 from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import OperationalError
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -360,11 +361,13 @@ def test_ordinary_member_cannot_check_in(
         check_in(pending_return, member)
 
 
+@pytest.mark.parametrize("failure", [OSError, OperationalError])
 def test_check_in_failure_rolls_back(
     pending_return,
     manager,
     monkeypatch,
     tmp_path,
+    failure,
 ):
     rental = pending_return
 
@@ -373,7 +376,7 @@ def test_check_in_failure_rolls_back(
 
     def fail_save(self, *args, **kwargs):
         original_save(self, *args, **kwargs)
-        raise OSError("Simulated saving failure")
+        raise failure("Simulated saving failure")
 
     monkeypatch.setattr(Photo, "save", fail_save)
 

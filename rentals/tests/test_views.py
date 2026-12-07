@@ -100,7 +100,9 @@ def test_member_can_cancel_own_request(client, member, item):
     rental = request_rental(member=member, item_id=item.pk)
     client.force_login(member)
 
-    response = client.post(reverse("rentals:cancel", args=[rental.pk]))
+    response = client.post(
+        reverse("rentals:cancel", args=[rental.pk]), {"expected_status": RentalStatus.REQUESTED}
+    )
 
     rental.refresh_from_db()
     assert rental.status == RentalStatus.CANCELLED
@@ -116,7 +118,9 @@ def test_cancelling_approved_request_releases_item(client, member, manager, item
     approve_rental(rental_id=rental.pk, manager=manager)
     client.force_login(member)
 
-    response = client.post(reverse("rentals:cancel", args=[rental.pk]))
+    response = client.post(
+        reverse("rentals:cancel", args=[rental.pk]), {"expected_status": RentalStatus.APPROVED}
+    )
 
     item.refresh_from_db()
     rental.refresh_from_db()
@@ -124,6 +128,25 @@ def test_cancelling_approved_request_releases_item(client, member, manager, item
     assert rental.status == RentalStatus.CANCELLED
     assert response.status_code == 302
     assert response.url == reverse("rentals:my_rentals")
+
+
+@pytest.mark.parametrize("payload", [{"expected_status": RentalStatus.REQUESTED}, {}])
+def test_cancel_refuses_a_stale_or_missing_confirmation(client, member, manager, item, payload):
+    rental = request_rental(member=member, item_id=item.pk)
+    client.force_login(member)
+    my_rentals = client.get(reverse("rentals:my_rentals"))
+    assert b'name="expected_status" value="Requested"' in my_rentals.content
+    approve_rental(rental_id=rental.pk, manager=manager)
+
+    response = client.post(reverse("rentals:cancel", args=[rental.pk]), payload)
+
+    rental.refresh_from_db()
+    item.refresh_from_db()
+    assert rental.status == RentalStatus.APPROVED
+    assert item.status == ItemStatus.AWAITING_HANDOVER
+    (message,) = get_messages(response.wsgi_request)
+    assert message.level == ERROR
+    assert "current status is Approved" in str(message)
 
 
 def test_member_cannot_cancel_another_members_request(client, member, other_member, item):

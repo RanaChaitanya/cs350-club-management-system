@@ -4,7 +4,15 @@
 {% block title %}{% translate "Notifications" %} | {% translate "Club Equipment" %}{% endblock %}
 
 {% block content %}
-    <h1 class="page-title mb-4">{% translate "Notifications" %}</h1>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+        <h1 class="page-title mb-0">{% translate "Notifications" %}</h1>
+        {% if unread_notification_count %}
+            <form method="post" action="{% url 'notifications:mark_all_read' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-primary">{% translate "Mark all as read" %}</button>
+            </form>
+        {% endif %}
+    </div>
 
     {% if notifications %}
         <ul class="list-unstyled d-grid gap-2">
@@ -18,6 +26,9 @@
                                 <time class="text-body-secondary small" datetime="{{ notification.created_at|date:'c' }}">
                                     {{ notification.created_at|date:"Y-m-d H:i" }}
                                 </time>
+                                {% if notification.can_review_request %}
+                                    <span class="d-block mt-1 fw-semibold text-primary">{% translate "Review request" %}</span>
+                                {% endif %}
                             </span>
                             {% if not notification.read_at %}
                                 <span class="badge text-bg-primary">{% translate "Unread" %}</span>

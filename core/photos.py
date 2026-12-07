@@ -12,21 +12,26 @@ Helpers for handling photos: uploading, validating, saving and serving them.
   publicly accessible, so the view calling it must check permissions first.
 """
 
+import logging
 import uuid
 from contextlib import contextmanager
+from io import BytesIO
 from pathlib import PurePath
 
 from django import forms
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 MAX_PHOTOS = 5
 MAX_PHOTO_SIZE = 10 * 1024 * 1024
+THUMBNAIL_SIZE = (320, 320)
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+logger = logging.getLogger(__name__)
 
 
 def photo_upload_to(instance, filename):
@@ -104,7 +109,10 @@ class _SavedFiles:
 
     def delete_all(self):
         for storage, name in self._files:
-            storage.delete(name)
+            try:
+                storage.delete(name)
+            except OSError:
+                logger.exception("Could not remove photo %s after rolling back the action.", name)
 
 
 @contextmanager
@@ -129,9 +137,30 @@ def atomic_with_files():
         raise
 
 
-def private_file_response(field_file):
+def _render_thumbnail(field_file):
+    try:
+        with field_file.storage.open(field_file.name, "rb") as source, Image.open(source) as image:
+            image.thumbnail(THUMBNAIL_SIZE)
+            thumbnail = ImageOps.exif_transpose(image)
+            with BytesIO() as output:
+                thumbnail.save(output, format="WEBP", quality=75)
+                return output.getvalue()
+    except (OSError, Image.DecompressionBombError) as error:
+        raise Http404 from error
+
+
+def private_file_response(field_file, *, thumbnail=False):
     if not field_file or not field_file.storage.exists(field_file.name):
         raise Http404
-    response = FileResponse(field_file.open("rb"))
-    response["Cache-Control"] = "private, max-age=3600"
+    if thumbnail:
+        content = cache.get_or_set(
+            f"photo-thumbnail:{field_file.name}", lambda: _render_thumbnail(field_file), timeout=3600
+        )
+        response = HttpResponse(content, content_type="image/webp")
+    else:
+        try:
+            response = FileResponse(field_file.open("rb"))
+        except FileNotFoundError as error:
+            raise Http404 from error
+    response["Cache-Control"] = "private, no-store"
     return response

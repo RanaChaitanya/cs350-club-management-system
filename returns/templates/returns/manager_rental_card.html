@@ -95,11 +95,12 @@
                 {% for photo in rental.handover_photos %}
                     {% url 'rentals:photo' photo.pk as photo_url %}
                     <a href="{{ photo_url }}" target="_blank" rel="noopener">
-                        <img src="{{ photo_url }}"
+                        <img src="{{ photo_url }}?size=thumbnail"
                             class="img-thumbnail object-fit-cover"
                             width="96"
                             height="96"
                             loading="lazy"
+                            decoding="async"
                             alt="Handover photo {{ forloop.counter }}">
                     </a>
                 {% endfor %}

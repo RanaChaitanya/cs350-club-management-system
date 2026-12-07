@@ -10,8 +10,10 @@
               {% if item.registration_photos %}
                 {% with thumb=item.registration_photos.0 %}
                   <img
-                    src="{% url 'items:photo' thumb.pk %}"
+                    src="{% url 'items:photo' thumb.pk %}?size=thumbnail"
                     alt="{{ item.name }}"
+                    loading="lazy"
+                    decoding="async"
                     class="img-fluid rounded-start object-fit-cover w-100"
                     style="height: 112px;"
                   >

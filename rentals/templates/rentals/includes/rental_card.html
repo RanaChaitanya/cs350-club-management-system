@@ -63,7 +63,7 @@
                 {% for photo in rental.handover_photos %}
                     {% url 'rentals:photo' photo.pk as photo_url %}
                     <a href="{{ photo_url }}" target="_blank" rel="noopener">
-                        <img src="{{ photo_url }}" class="img-thumbnail object-fit-cover" width="96" height="96" loading="lazy" alt="{% blocktranslate with number=forloop.counter %}Handover photo {{ number }}{% endblocktranslate %}">
+                        <img src="{{ photo_url }}?size=thumbnail" class="img-thumbnail object-fit-cover" width="96" height="96" loading="lazy" decoding="async" alt="{% blocktranslate with number=forloop.counter %}Handover photo {{ number }}{% endblocktranslate %}">
                     </a>
                 {% endfor %}
             </div>
@@ -86,7 +86,7 @@
                 <button type="button" class="btn btn-outline-danger mt-3" data-bs-toggle="modal" data-bs-target="#{{ modal_id }}">
                     {{ confirm_label }}
                 </button>
-                {% include "components/confirm_modal.html" with modal_id=modal_id modal_title=modal_title modal_message=modal_message confirm_label=confirm_label cancel_label=cancel_label danger=True action_url=action_url %}
+                {% include "components/confirm_modal.html" with modal_id=modal_id modal_title=modal_title modal_message=modal_message confirm_label=confirm_label cancel_label=cancel_label danger=True action_url=action_url expected_status=rental.status %}
             {% endwith %}
         {% endwith %}
     {% elif rental.status == "On Loan" %}

@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -304,16 +304,18 @@ def reject_rental(*, rental_id: int, manager: Member, reason: str) -> Rental:
         return rental
 
 
-def cancel_rental(*, rental_id: int, member: Member) -> Rental:
+def cancel_rental(*, rental_id: int, member: Member, expected_status: str | None) -> Rental:
     with transaction.atomic():
         item, rental = _lock_rental(rental_id)
         if rental.member_id != member.pk:
             raise _rental_not_found()
-        if rental.status not in (RentalStatus.REQUESTED, RentalStatus.APPROVED):
+        if rental.status != expected_status or rental.status not in (
+            RentalStatus.REQUESTED, RentalStatus.APPROVED
+        ):
             raise RentalActionError(
                 _(
-                    "This rental can no longer be cancelled. Its current status is %(status)s. "
-                    "Open My Rentals to see the available actions."
+                    "Cancellation was not applied. The rental's current status is %(status)s. "
+                    "Review it in My Rentals before trying again."
                 )
                 % {"status": rental.status}
             )
@@ -506,8 +508,9 @@ def record_handover(
                     )
                     photo.image.save(file.name, file, save=False)
                 except OSError as error:
+                    logger.exception("Could not write handover photo for rental %s.", rental_id)
                     raise RentalActionError(
-                        _("Photo upload failed. Check your network and try again.")
+                        _("Photo upload failed. Select the photos again and retry.")
                     ) from error
                 try:
                     photo.save()
@@ -526,7 +529,8 @@ def record_handover(
                 item=item,
             )
             return rental
-    except IntegrityError as error:
+    except DatabaseError as error:
+        logger.exception("Could not save handover for rental %s.", rental_id)
         raise RentalActionError(
-            _("The handover could not be saved. Refresh the requests list and try again.")
+            _("The handover could not be saved. Select the photos again and retry.")
         ) from error

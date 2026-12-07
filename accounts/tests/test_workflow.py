@@ -23,6 +23,15 @@ pytestmark = pytest.mark.django_db
 PASSWORD = "Maple-Canoe-9274!"
 
 
+def test_korean_browser_preferences_still_get_english_page_and_validation(client):
+    client.cookies["django_language"] = "ko"
+    response = client.post(reverse("accounts:signup"), {}, HTTP_ACCEPT_LANGUAGE="ko-KR,ko;q=0.9")
+
+    assert response.status_code == 200
+    assert b'<html lang="en">' in response.content
+    assert b"This field is required." in response.content
+
+
 def signup_data(code, **overrides):
     return {
         "invitation_code": code, "user_id": "new-club-member", "name": "New Member",
@@ -50,6 +59,7 @@ def test_full_invite_signup_login_profile_logout(client, manager):
     member = Member.objects.get(user_id="new-club-member")
     assert member.role == RoleType.MEMBER and member.is_active
     assert member.password != PASSWORD and member.check_password(PASSWORD)
+    assert member.contact_number == "+821098761234"
     invitation.refresh_from_db()
     assert invitation.status == InvitationStatus.USED
     assert invitation.used_by == member and invitation.used_at
@@ -58,11 +68,11 @@ def test_full_invite_signup_login_profile_logout(client, manager):
     })
     assert response.status_code == 302
     response = client.post(reverse("accounts:my_page"), {
-        "contact_number": "010-3333-4444", "role": RoleType.MANAGER, "user_id": "hacked",
+        "contact_number": "+1 (202) 555-0123", "role": RoleType.MANAGER, "user_id": "hacked",
     })
     assert response.status_code == 302
     member.refresh_from_db()
-    assert member.contact_number == "010-3333-4444"
+    assert member.contact_number == "+12025550123"
     assert member.role == RoleType.MEMBER and member.user_id == "new-club-member"
     assert client.get(reverse("accounts:members")).status_code == 403
     assert client.post(reverse("accounts:logout")).status_code == 302
@@ -89,7 +99,7 @@ def test_invalid_invitation_refuses_signup(client, manager, status, expiry, reas
 
 @pytest.mark.parametrize("overrides", [
     {"invitation_code": ""}, {"invitation_code": "NONEXIST"},
-    {"user_id": ""}, {"name": ""}, {"contact_number": ""},
+    {"user_id": ""}, {"name": ""}, {"contact_number": ""}, {"contact_number": "abc"},
     {"password2": "mismatch"}, {"password1": "123", "password2": "123"},
 ])
 def test_invalid_signup_does_not_consume_invitation(client, manager, overrides):
@@ -320,11 +330,24 @@ def test_password_and_contact_saves_preserve_concurrent_account_changes(client, 
         return result
 
     monkeypatch.setattr(ContactForm, "save", save_during_deactivation)
-    response = client.post(reverse("accounts:my_page"), {"contact_number": "010-0000-1111"})
+    response = client.post(reverse("accounts:my_page"), {"contact_number": "010-2345-1111"})
     assert response.status_code == 302
     member.refresh_from_db()
-    assert member.contact_number == "010-0000-1111"
+    assert member.contact_number == "+821023451111"
     assert member.role == RoleType.MEMBER and not member.is_active
+
+
+@pytest.mark.parametrize("number", ["abc", "010-123", "+999123456789", "+1 200 555 0123"])
+def test_contact_update_rejects_invalid_numbers_and_preserves_saved_number(client, member, number):
+    client.force_login(member)
+    old_number = member.contact_number
+
+    response = client.post(reverse("accounts:my_page"), {"contact_number": number})
+
+    assert response.status_code == 200
+    assert response.context["form"].has_error("contact_number", "invalid")
+    member.refresh_from_db()
+    assert member.contact_number == old_number
 
 
 def test_another_manager_can_be_deactivated_without_removing_final_manager(client, manager, make_member):
