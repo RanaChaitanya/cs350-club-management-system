@@ -95,7 +95,6 @@ class ItemDetailView(LoginRequiredMixin, TemplateView):
         )
 
         is_manager = user_is_manager(self.request.user)
-<<<<<<< HEAD
         active_rental = None
         if item.status == ItemStatus.AWAITING_HANDOVER:
             active_rental = item.rentals.filter(status=RentalStatus.APPROVED).first()
@@ -104,12 +103,10 @@ class ItemDetailView(LoginRequiredMixin, TemplateView):
         elif item.status == ItemStatus.AWAITING_CHECKIN:
             active_rental = item.rentals.filter(status=RentalStatus.RETURN_REQUESTED).first()
 
-=======
         history = None
         if is_manager:
             entries = list(reversed(build_item_history(item)))
             history = Paginator(entries, 25).get_page(self.request.GET.get("history_page"))
->>>>>>> 9c8ccb763799d533658591226e447155b2d20758
         context.update(
             {
                 "active_nav": "items",
@@ -120,12 +117,8 @@ class ItemDetailView(LoginRequiredMixin, TemplateView):
                 "is_available": item.status == ItemStatus.AVAILABLE,
                 "is_on_loan": item.status == ItemStatus.ON_LOAN,
                 "is_manager": is_manager,
-<<<<<<< HEAD
                 "active_rental": active_rental,
-                "history": build_item_history(item) if is_manager else [],
-=======
                 "history": history,
->>>>>>> 9c8ccb763799d533658591226e447155b2d20758
             }
         )
         return context
