@@ -117,9 +117,21 @@ class ItemPartForm(forms.ModelForm):
                 attrs={"class": "form-control", "placeholder": _("Part name")}
             ),
             "quantity": forms.NumberInput(
-                attrs={"class": "form-control", "min": 1, "max": 999}
+                attrs={
+                    "class": "form-control",
+                    "min": 1,
+                    "max": 999,
+                    "placeholder": _("No. of parts"),
+                    "aria-label": _("No. of parts"),
+                    "title": _("No. of parts"),
+                }
             ),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.pk:
+            self.initial.setdefault("quantity", 1)
 
     def clean_name(self) -> str:
         value = (self.cleaned_data.get("name") or "").strip()
