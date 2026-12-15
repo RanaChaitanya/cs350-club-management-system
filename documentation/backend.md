@@ -1,9 +1,8 @@
-### Tech Stack
-1.  Django==5.2
-2.  python>=3.12
-3.  bootstrap 5 for ui
-4.  htmx for html templates
-### Run locally with Docker Compose
+# Backend and local development
+
+The application uses Django, PostgreSQL, Bootstrap, and HTMX. Docker Compose runs the web service, database, and scheduler. For a club installation, follow the [public HTTPS hosting guide](hosting.md).
+
+## Run locally with Docker Compose
 
 Start Docker Desktop (or a Docker Engine with Compose) and run these commands from the repository root.
 
@@ -19,7 +18,7 @@ The database starts empty. Run `createsuperuser` once and enter a user ID, name,
 
 Compose uses PostgreSQL on its private network and publishes Django on your computer's loopback interface. The Compose defaults are for local development. Django's development server serves CSS and JavaScript. The `postgres_data` volume stores accounts, rentals, and other database records. The `media_data` volume stores private uploads at `MEDIA_ROOT`, where Django can retrieve them through permission-checked views.
 
-### Verify the local stack
+## Verify the local stack
 
 ```sh
 docker compose logs migrate scheduler
@@ -49,32 +48,26 @@ docker compose run --rm web sh -ec 'python -m pip install --no-cache-dir -r requ
 
 For development outside Docker, Django reads `.env` if present and defaults to SQLite when `DATABASE_URL` is empty. See [`.env.example`](../.env.example) for the supported settings.
 
-### Backend guide
-- User manager status checking helpers and mixins in core/permissions.py. Anonymous users are redirected to the login page, members get 403.
-- Scheduler for time based periodic jobs is in core/scheduler.py runs once a minute. How to add a job is in the docstring of the scheduler.py file
-- Photo handling helpers in core/photos.py (implemented it to keep consitency as it wasn't assigned to anybody in our split)
-    - PhotosField - form for 1 to 5 photos from the gallery or camera min_count=0 makes the photos optional
-    - atomic_with_files - wrapper for photo transactions to the database. If client drops out or smth, either all get written and the transaction finished, or it is rolled back and the photos are deleted.
-    - private_file_response - sending a photo to the browser, function calling it has to check users permissions first
+## Project layout
 
--   Project layout:
+| Directory | Responsibility |
+| --- | --- |
+| `config/` | Django settings and root URL configuration |
+| `core/` | Shared models, permission checks, scheduler, and photo handling |
+| `accounts/` | Invitations, signup, login, and member roles |
+| `notifications/` | Notification inbox |
+| `items/` | Equipment registration, lookup, search, and QR labels |
+| `rentals/` | Rental requests, approval, handover, and due dates |
+| `returns/` | Return requests, check-in, overdue handling, and rental history |
+| `templates/` | Shared page layout and interface components |
 
-| Path | Owner | Contents |
-|------|-------|----------|
-| `config/` | shared | settings, root URLs |
-| `core/` | shared | all models, permissions, scheduler, photo helpers, base templates |
-| `accounts/` | Person A | invitations, sign-up, login, members and roles |
-| `notifications/` | Person A | notification inbox |
-| `items/` | Person B | item registration and lookup, search, QR labels |
-| `rentals/` | Person C | requests, approval, handover, due dates |
-| `returns/` | Person D | return requests, check-in, overdue handling, history |
-| `templates/` | shared | `base.html` layout |
+The Django models live in `core/models/`. Feature apps define their routes, views, templates, and tests. For cross-app changes, start with these shared modules.
 
-- Each app has its own urls.py mounted under /<app>/, its own ui templates and tests/ directory
-- All data models live in core/models one module per entity. 
-- Added a base template with bootstrap imports, we can fill title and content fields(templates/base.html)
+- `core/permissions.py` contains the manager access checks. Anonymous visitors are redirected to login. Signed-in members receive HTTP 403 on manager-only routes.
+- `core/scheduler.py` documents how to register a periodic job.
+- `core/photos.py` validates uploads, coordinates file writes with database transactions, and provides the response helper used by permission-checked photo views.
 
-### Items app
+## Items app
 
 Item registration, lookup, manager status changes, search/filter, and QR labels live in `items/`.
 
@@ -111,40 +104,9 @@ QR labels (`items:label`) generate an inline SVG with `segno` (error level M) en
 
 Run the checks for this app with `ruff check items` and `pytest items`.
 
-### Hosted deployment notes
--   Install requirements.txt only. Use a Python 3.12+ image.
--   Configuration comes from environment variables listed in .env.example, for example DATABASE_URL=postgres://user:pass@db:5432/club.
--   Web: gunicorn config.wsgi. Scheduler: a second container from the same image running python manage.py scheduler.
--   MEDIA_ROOT holds private photos. Mount it as a volume and never serve it publicly.
--   Static files: python manage.py collectstatic into staticfiles/.
--   Allow request bodies of at least 50 MB (5 photos × 10 MB) in the reverse proxy.
--   Behind an HTTPS proxy set BEHIND_HTTPS_PROXY=True, ALLOWED_HOSTS and CSRF_TRUSTED_ORIGINS.
+## Run the HTTPS stack with Docker Compose
 
-### Run the HTTPS stack with Docker Compose
-
-From the repository root, create `.env.production` on the deployment machine. Set `CLUB_DOMAIN` to the public hostname without `https://`. Generate each secret separately with `openssl rand -hex 32` and replace the placeholders below. The hex database password can be inserted directly into `DATABASE_URL`.
-
-```dotenv
-CLUB_DOMAIN=club.example.org
-CLUB_PROD_SECRET_KEY=replace-with-generated-secret
-CLUB_PROD_DB_PASSWORD=replace-with-generated-password
-```
-
-For a local test, use `CLUB_DOMAIN=localhost` and add `CLUB_BIND_IP=127.0.0.1`. Caddy will issue a local certificate and redirect HTTP to HTTPS. For public hosting, point the domain's DNS at the server and allow inbound TCP ports `80` and `443`. Caddy will obtain and renew the public certificate. The host needs both ports available.
-
-```sh
-dc() {
-  docker compose --env-file .env.production -p club-production \
-    -f compose.yaml -f compose.production.yaml "$@"
-}
-dc config --quiet
-dc up --build -d
-dc ps -a
-dc logs --tail=50 migrate web scheduler caddy
-dc exec web python manage.py createsuperuser
-```
-
-Use the same Compose project name on subsequent deployments so the database and photo volumes are reused. The `migrate` service exits with code `0` after applying migrations and collecting static files. Caddy serves the collected files through its read-only volume mount and forwards app requests to Gunicorn. Private photos stay in the web service's media volume, and Django checks access to them. Run `createsuperuser` once for a new database.
+Follow the [club hosting guide](hosting.md) for public deployment and maintenance. To exercise the production configuration on one computer, use `CLUB_DOMAIN=localhost` and add `CLUB_BIND_IP=127.0.0.1` to its separate `.env.production` file. Use the guide's `dc` helper and startup commands. On Docker Desktop, omit `sudo` from the helper.
 
 For a local HTTPS check, copy Caddy's public root certificate and use it with `curl`:
 

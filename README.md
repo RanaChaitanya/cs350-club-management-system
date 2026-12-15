@@ -1,40 +1,34 @@
 # Club Management System
 
-A Django application for one club's equipment, rentals, members, and managers.
-Each club deploys its own copy with its own database, private photo storage,
-URL, and accounts. A person in several clubs signs up separately at each
-club's URL using an invitation from that club. There is no shared login,
-central club registry, or combined view across deployments.
+A self-hosted equipment lending website for student clubs. Members can find equipment, request a rental, and follow it through pickup and return. Managers issue invitations, maintain inventory, approve requests, and record handovers and check-ins.
 
-## Start a local instance
+Each club runs an independent instance with its own URL, accounts, PostgreSQL database, and private equipment photos. This repository is the project deliverable. The team presented the application locally. A prospective club can use the included production configuration to launch its own public site.
 
-Install Docker with Compose, start Docker, and run from this repository:
+| I want to… | Start here |
+| --- | --- |
+| Put the site online for club members | [Host a club website over HTTPS](documentation/hosting.md) |
+| Try the project on my computer | [Local quick start](#local-quick-start) |
+| Learn the roles, workflows, or implementation | [Documentation index](documentation/README.md) |
 
-```sh
-docker compose up --build -d
-docker compose ps -a
-```
+## Local quick start
 
-For a fresh database, create the first manager once:
+1. Install and start [Docker with Compose](https://docs.docker.com/compose/install/). Clone the project and start the local services.
 
-```sh
-docker compose exec web python manage.py createsuperuser
-```
+   ```sh
+   git clone https://github.com/RanaChaitanya/cs350-club-management-system.git
+   cd cs350-club-management-system
+   docker compose up --build -d
+   docker compose ps -a
+   ```
 
-Open <http://localhost:8000/accounts/login/>. Log in as that manager, open
-**Manage → Members & Invitations**, and issue an invitation for each member.
-Members use **Sign up with an invitation** on the login page. The site does
-not email invitation codes; managers share them and the club's URL directly.
+2. Once `db` is healthy, `migrate` has exited with code `0`, and `web` and `scheduler` are running, create the first manager. On an existing instance, sign in with the manager already created.
 
-Rebuild after source changes with `docker compose up --build -d`. Stop with
-`docker compose down`; the named database and photo volumes remain.
+   ```sh
+   docker compose exec web python manage.py createsuperuser
+   ```
 
-## Guides
+3. Open the [local login page](http://localhost:8000/accounts/login/). Sign in, open **Manage → Members & Invitations**, and issue a code. Share it directly with the member. To try both roles on one computer, open a private browser window and choose **Sign up with an invitation**.
 
-- [Account workflow, design, and step-by-step verification](documentation/accounts.md)
-- [Installation, configuration, storage, and HTTPS deployment](documentation/backend.md)
-- [Other project documentation](documentation/README.md)
+To stop the demo, run `docker compose down`. To resume it, run `docker compose up -d`. To load source changes, run `docker compose up --build -d`. The database and uploaded photos persist in Docker volumes.
 
-The local Compose stack serves only this computer at `localhost`. For an
-online club instance, follow the backend guide's production HTTPS setup,
-including the hostname, secrets, database, and private media configuration.
+The local site is reachable on the host computer. For teammates on other devices, including phones scanning item QR labels, use the club's public hostname from the [hosting guide](documentation/hosting.md).

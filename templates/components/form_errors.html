@@ -1,0 +1,9 @@
+{% if errors %}
+    <div class="alert alert-danger app-form-error" role="alert"{% if focus %} tabindex="-1" autofocus{% endif %}>
+        <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+        <div>
+            {% if title %}<p class="app-error-title">{{ title }}</p>{% endif %}
+            {{ errors }}
+        </div>
+    </div>
+{% endif %}

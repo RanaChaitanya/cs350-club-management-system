@@ -6,9 +6,10 @@
 {% block content %}
     <h1 class="page-title mb-4">Sign up</h1>
     <p>{% translate "Use an invitation from this club's manager. Your account belongs only to this club's instance." %}</p>
-    <form method="post" class="app-card p-4">
+    <form method="post" class="app-card p-4" novalidate>
         {% csrf_token %}
-        {% include "accounts/form_fields.html" %}
+        {% translate "Sign-up couldn’t be completed" as signup_error_title %}
+        {% include "accounts/form_fields.html" with form_error_title=signup_error_title focus_form_error=True %}
         <button type="submit" class="btn btn-primary">{% translate "Create account" %}</button>
         <a href="{% url 'accounts:login' %}" class="btn btn-outline-secondary">{% translate "Back to login" %}</a>
     </form>

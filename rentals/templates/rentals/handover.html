@@ -35,8 +35,8 @@
         <form class="app-card p-3" method="post" enctype="multipart/form-data">
             {% csrf_token %}
             {{ form.parts_snapshot }}
-            {{ form.non_field_errors }}
-            {{ form.parts_snapshot.errors }}
+            {% include "components/form_errors.html" with errors=form.non_field_errors only %}
+            {% include "components/form_errors.html" with errors=form.parts_snapshot.errors only %}
 
             <fieldset class="mb-4">
                 <legend class="h5">{% translate "Parts checklist" %}</legend>

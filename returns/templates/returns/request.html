@@ -29,17 +29,8 @@
         {% csrf_token %}
         {{ form.version }}
 
-        {% if form.non_field_errors %}
-            <div class="alert alert-danger" role="alert">
-                {{ form.non_field_errors }}
-            </div>
-        {% endif %}
-
-        {% if form.version.errors %}
-            <div class="alert alert-danger" role="alert">
-                {{ form.version.errors }}
-            </div>
-        {% endif %}
+        {% include "components/form_errors.html" with errors=form.non_field_errors only %}
+        {% include "components/form_errors.html" with errors=form.version.errors only %}
 
         <div class="mb-4">
             <label class="form-label fw-semibold" for="{{ form.condition_note.id_for_label }}">
@@ -49,21 +40,13 @@
 
             {{ form.condition_note }}
 
-            {% for error in form.condition_note.errors %}
-                <div class="text-danger small mt-1">
-                    {{ error }}
-                </div>
-            {% endfor %}
+            {{ form.condition_note.errors }}
         </div>
 
         <div class="mb-4">
             {% include "components/photo_input.html" with photo_id="return-photos" min_photos=0 %}
 
-            {% for error in form.photos.errors %}
-                <div class="text-danger small mt-1">
-                    {{ error }}
-                </div>
-            {% endfor %}
+            {{ form.photos.errors }}
         </div>
 
         <hr>

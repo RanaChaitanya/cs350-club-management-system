@@ -20,6 +20,10 @@
 
     /* Feedback */
     --color-danger: #B42318;
+    --color-danger-text: #963733;
+    --color-danger-bg: #FCF5F4;
+    --color-danger-border: #E6C8C5;
+    --color-invalid-border: #BF827E;
 
     /* Spacing */
     --space-1: 4px;
@@ -114,6 +118,74 @@ h1, h2, h3, h4, h5, h6 {
 .form-select:focus {
     border-color: var(--color-primary);
     box-shadow: 0 0 0 0.2rem rgba(107, 78, 113, 0.2);
+}
+
+/* Form feedback */
+
+.alert-danger {
+    --bs-alert-color: var(--color-danger-text);
+    --bs-alert-bg: var(--color-danger-bg);
+    --bs-alert-border-color: var(--color-danger-border);
+    --bs-alert-padding-x: 0.75rem;
+    --bs-alert-padding-y: 0.5rem;
+    color: var(--color-danger-text);
+    border-inline-start-width: 2px;
+    border-inline-start-color: var(--color-invalid-border);
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+
+.alert-danger.alert-dismissible .btn-close {
+    padding: 0.625rem;
+}
+
+.app-form-error {
+    --bs-alert-margin-bottom: 0.75rem;
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    overflow-wrap: anywhere;
+    scroll-margin-top: 5rem;
+}
+
+.app-form-error > .bi {
+    flex-shrink: 0;
+    color: var(--color-danger-text);
+}
+
+.app-error-title {
+    margin: 0 0 0.125rem;
+    font-weight: 600;
+}
+
+.errorlist,
+.app-inline-error {
+    list-style: none;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    color: var(--color-danger-text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.alert-danger .errorlist {
+    margin: 0;
+    color: inherit;
+    font-weight: inherit;
+}
+
+.errorlist li + li {
+    margin-top: 0.25rem;
+}
+
+:is(.form-control, .form-select, .form-check-input)[aria-invalid="true"] {
+    border-color: var(--color-invalid-border);
+}
+
+:is(.form-control, .form-select, .form-check-input)[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 0.15rem rgba(133, 60, 55, 0.13);
 }
 
 /* Links */

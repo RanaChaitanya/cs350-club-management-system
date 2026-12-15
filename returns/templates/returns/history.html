@@ -8,11 +8,7 @@
 
 <form method="get" class="app-card p-3 mb-4">
 
-    {% if filter_form.non_field_errors %}
-        <div class="alert alert-danger">
-            {{ filter_form.non_field_errors }}
-        </div>
-    {% endif %}
+    {% include "components/form_errors.html" with errors=filter_form.non_field_errors only %}
 
     <div class="row g-3">
 
@@ -26,11 +22,7 @@
 
                 {{ field }}
 
-                {% for error in field.errors %}
-                    <div class="small text-danger mt-1">
-                        {{ error }}
-                    </div>
-                {% endfor %}
+                {{ field.errors }}
 
             </div>
 
