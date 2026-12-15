@@ -34,7 +34,17 @@ class MemberLogoutView(LogoutView):
     next_page = "accounts:login"
 
 
-class SignupView(FormView):
+class FocusInvalidFieldMixin:
+    def form_invalid(self, form):
+        invalid_field = next((field for field in form.visible_fields() if field.errors), None)
+        if invalid_field is not None:
+            for field in form.fields.values():
+                field.widget.attrs.pop("autofocus", None)
+            invalid_field.field.widget.attrs["autofocus"] = True
+        return super().form_invalid(form)
+
+
+class SignupView(FocusInvalidFieldMixin, FormView):
     template_name = "accounts/signup.html"
     form_class = SignupForm
     success_url = reverse_lazy("accounts:login")
@@ -56,7 +66,7 @@ class SignupView(FormView):
         return super().form_valid(form)
 
 
-class MyPageView(LoginRequiredMixin, FormView):
+class MyPageView(LoginRequiredMixin, FocusInvalidFieldMixin, FormView):
     template_name = "accounts/my_page.html"
     extra_context = {"active_nav": "profile"}
     form_class = ContactForm
@@ -73,7 +83,7 @@ class MyPageView(LoginRequiredMixin, FormView):
         return super().form_valid(form)
 
 
-class MemberPasswordChangeView(PasswordChangeView):
+class MemberPasswordChangeView(FocusInvalidFieldMixin, PasswordChangeView):
     template_name = "accounts/password_change.html"
     extra_context = {"active_nav": "profile"}
     success_url = reverse_lazy("accounts:my_page")

@@ -8,7 +8,7 @@
     <div class="col-12 col-md-6 col-lg-4">
         <div class="app-card p-4">
             <h1 class="page-title mb-4">Log in</h1>
-            <form method="post">
+            <form method="post" novalidate>
                 {% csrf_token %}
                 {% translate "Couldn’t log in" as login_error_title %}
                 {% include "components/form_errors.html" with errors=form.non_field_errors title=login_error_title focus=True only %}
@@ -23,7 +23,7 @@
                         autocomplete="username"
                         {% if form.username.errors %}aria-invalid="true" aria-describedby="id_username_error"{% endif %}
                         required
-                        {% if not form.errors %}autofocus{% endif %}
+                        {% if form.username.errors or not form.errors %}autofocus{% endif %}
                     >
                     {{ form.username.errors }}
                 </div>
@@ -38,6 +38,7 @@
                         autocomplete="current-password"
                         {% if form.password.errors %}aria-invalid="true" aria-describedby="id_password_error"{% endif %}
                         required
+                        {% if form.password.errors and not form.username.errors %}autofocus{% endif %}
                     >
                     {{ form.password.errors }}
                 </div>

@@ -29,7 +29,10 @@ def test_korean_browser_preferences_still_get_english_page_and_validation(client
 
     assert response.status_code == 200
     assert b'<html lang="en">' in response.content
+    assert b"novalidate" in response.content
     assert b"This field is required." in response.content
+    assert 'autofocus' in str(response.context["form"]["invitation_code"])
+    assert response.content.count(b"autofocus") == 1
 
 
 def signup_data(code, **overrides):
@@ -104,18 +107,54 @@ def test_invalid_invitation_refuses_signup(client, manager, status, expiry, reas
     assert Member.objects.count() == before
 
 
-@pytest.mark.parametrize("overrides", [
-    {"invitation_code": ""}, {"invitation_code": "NONEXIST"},
-    {"user_id": ""}, {"name": ""}, {"contact_number": ""}, {"contact_number": "abc"},
-    {"password2": "mismatch"}, {"password1": "123", "password2": "123"},
+@pytest.mark.parametrize("overrides, error_field", [
+    ({"invitation_code": ""}, "invitation_code"),
+    ({"invitation_code": "CODE!"}, "invitation_code"),
+    ({"invitation_code": "NONEXIST"}, None),
+    ({"user_id": ""}, "user_id"),
+    ({"name": ""}, "name"),
+    ({"contact_number": ""}, "contact_number"),
+    ({"contact_number": "abc"}, "contact_number"),
+    ({"password2": "mismatch"}, "password2"),
+    ({"password1": "123", "password2": "123"}, "password2"),
 ])
-def test_invalid_signup_does_not_consume_invitation(client, manager, overrides):
+def test_invalid_signup_does_not_consume_invitation(client, manager, overrides, error_field):
     invitation = issue_invitation(actor=manager)
     response = client.post(reverse("accounts:signup"), signup_data(invitation.code, **overrides))
     assert response.status_code == 200 and response.context["form"].errors
+    if error_field:
+        assert f'<ul class="errorlist" id="id_{error_field}_error">'.encode() in response.content
+    else:
+        assert b'class="alert alert-danger app-form-error"' in response.content
+        assert b"This invitation code does not exist." in response.content
     invitation.refresh_from_db()
     assert invitation.status == InvitationStatus.UNUSED
     assert Member.objects.count() == 1
+
+
+def test_signup_password_mismatch_renders_inline_error(client, manager):
+    invitation = issue_invitation(actor=manager)
+    response = client.post(
+        reverse("accounts:signup"), signup_data(invitation.code, password2="mismatch")
+    )
+
+    assert response.context["form"].has_error("password2", "password_mismatch")
+    assert b'id="id_password2_error"' in response.content
+    assert b'aria-invalid="true"' in response.content
+    assert 'autofocus' in str(response.context["form"]["password2"])
+
+
+def test_login_uses_inline_required_errors_and_alert_for_invalid_credentials(client):
+    url = reverse("accounts:login")
+    empty = client.post(url, {"username": "", "password": ""})
+    assert b"novalidate" in empty.content
+    assert b'<ul class="errorlist" id="id_username_error">' in empty.content
+    assert b'<ul class="errorlist" id="id_password_error">' in empty.content
+    assert empty.content.count(b"autofocus") == 1
+
+    invalid = client.post(url, {"username": "unknown-member", "password": PASSWORD})
+    assert b'class="alert alert-danger app-form-error"' in invalid.content
+    assert invalid.context["form"].non_field_errors().as_data()[0].code == "invalid_login"
 
 
 def test_duplicate_id_leaves_code_usable_and_role_injection_is_ignored(client, manager):
@@ -306,6 +345,12 @@ def test_password_change_checks_old_password_and_invalidates_other_sessions(clie
     data = {"old_password": "wrong", "new_password1": PASSWORD, "new_password2": PASSWORD}
     assert client.post(url, data).context["form"].has_error("old_password")
     data["old_password"] = "Original-River-418!"
+    mismatch = client.post(url, {**data, "new_password2": "mismatch"})
+    assert mismatch.context["form"].has_error("new_password2", "password_mismatch")
+    assert b'id="id_new_password2_error"' in mismatch.content
+    assert b'aria-invalid="true"' in mismatch.content
+    assert 'autofocus' in str(mismatch.context["form"]["new_password2"])
+    assert mismatch.content.count(b"autofocus") == 1
     assert client.post(url, data).status_code == 302
     member.refresh_from_db()
     assert member.check_password(PASSWORD)
@@ -355,6 +400,7 @@ def test_contact_update_rejects_invalid_numbers_and_preserves_saved_number(clien
     assert response.context["form"].has_error("contact_number", "invalid")
     assert b'aria-invalid="true"' in response.content
     assert b'id="id_contact_number_error"' in response.content
+    assert 'autofocus' in str(response.context["form"]["contact_number"])
     member.refresh_from_db()
     assert member.contact_number == old_number
 
